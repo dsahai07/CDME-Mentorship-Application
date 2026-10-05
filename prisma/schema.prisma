@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "sqlite"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  STUDENT
+  MANAGER
+  ADMIN
+}
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+}
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  role Role @default(STUDENT)
+  jobTitle String @default("")
+  photoUrl String?
+  managerId String?
+  manager User? @relation("Assignments", fields: [managerId], references: [id], onDelete: SetNull)
+  students User[] @relation("Assignments")
+  submissions QuadChartSubmission[]
+  comments ManagerComment[]
+  @@index([managerId])
+}
+model QuadChartSubmission {
+  id String @id @default(cuid())
+  studentId String
+  student User @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  month String
+  workedOn String @default("")
+  needHelpWith String @default("")
+  planningNext String @default("")
+  learned String @default("")
+  status SubmissionStatus @default(DRAFT)
+  submittedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  comments ManagerComment[]
+  @@unique([studentId, month])
+  @@index([month, status])
+}
+model ManagerComment {
+  id String @id @default(cuid())
+  submissionId String
+  submission QuadChartSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  managerId String
+  manager User @relation(fields: [managerId], references: [id], onDelete: Restrict)
+  body String
+  createdAt DateTime @default(now())
+  @@index([submissionId, createdAt])
+}
