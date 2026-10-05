@@ -1,0 +1,187 @@
+{
+  "label": "phase1-turbopack",
+  "mode": "Next development / local SQLite / unthrottled Chromium",
+  "sampleCount": 5,
+  "loginColdMs": 66251,
+  "studentColdMs": 23745,
+  "historyColdMs": 18479,
+  "studentWarmMs": {
+    "median": 1711,
+    "samples": [
+      6181,
+      1270,
+      1107,
+      1711,
+      1730
+    ]
+  },
+  "historyWarmMs": {
+    "median": 1150,
+    "samples": [
+      1150,
+      764,
+      2274,
+      1088,
+      1681
+    ]
+  },
+  "historyTransitionMs": {
+    "median": 1295,
+    "samples": [
+      2837,
+      827,
+      1295,
+      2923,
+      1175
+    ]
+  },
+  "historyHtmlBytes": 31465,
+  "historyRows": 12,
+  "resources": [
+    {
+      "url": "_06kh4jx._.css",
+      "bytes": 0,
+      "type": "link"
+    },
+    {
+      "url": "node_modules_next_dist_compiled_next-devtools_index_090k2jm.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_1di75ot._.js",
+      "bytes": 0,
+      "type": "link"
+    },
+    {
+      "url": "node_modules_next_dist_compiled_react-dom_096_9a-._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "node_modules_next_dist_compiled_react-server-dom-turbopack_164kp-6._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "node_modules_next_dist_compiled_1amofcm._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "node_modules_next_dist_client_0_90u2t._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "node_modules_next_dist_1e8vcs8._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "node_modules_%40swc_helpers_cjs_1r9vbqw._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "_1anvha4._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "turbopack-_08bm286._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "_11d69n6._.js",
+      "bytes": 674,
+      "type": "script"
+    },
+    {
+      "url": "node_modules_next_dist_20wefz_._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "_1ogmw8i._.js",
+      "bytes": 0,
+      "type": "script"
+    },
+    {
+      "url": "src_lib_validation_ts_07yaonr._.js",
+      "bytes": 710,
+      "type": "script"
+    },
+    {
+      "url": "_1zr2r34._.js",
+      "bytes": 17608,
+      "type": "script"
+    },
+    {
+      "url": "lato-latin-700-normal.3q8ipc2b_3lty.woff2",
+      "bytes": 23040,
+      "type": "css"
+    },
+    {
+      "url": "lato-latin-900-normal.2wls6u3-l7eik.woff2",
+      "bytes": 22504,
+      "type": "css"
+    },
+    {
+      "url": "open-sans-latin-400-normal.34xmh-n4wgyp6.woff2",
+      "bytes": 18640,
+      "type": "css"
+    },
+    {
+      "url": "open-sans-latin-600-normal.34baavpivw_qg.woff2",
+      "bytes": 18620,
+      "type": "css"
+    },
+    {
+      "url": "%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_1mojsay._.js",
+      "bytes": 0,
+      "type": "script"
+    }
+  ],
+  "apiColdMs": 11522,
+  "apiWarmMs": {
+    "median": 1835,
+    "samples": [
+      1887,
+      3154,
+      1491,
+      1132,
+      1835
+    ]
+  },
+  "typingBurstRequests": 1,
+  "debounceMs": 851,
+  "rawHistoryDbMs": 790,
+  "rawHistoryQueryCount": 2,
+  "lookupPlan": [
+    {
+      "id": 3,
+      "parent": 0,
+      "notused": 0,
+      "detail": "SEARCH QuadChartSubmission USING INDEX QuadChartSubmission_studentId_month_key (studentId=? AND month=?)"
+    }
+  ],
+  "issues": [
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"8\",\"url\":\"http://localhost:3000/login\",\"lineNumber\":0,\"columnNumber\":2811}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"77\",\"url\":\"http://localhost:3000/student\",\"lineNumber\":0,\"columnNumber\":2877}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"160\",\"url\":\"http://localhost:3000/student/history\",\"lineNumber\":0,\"columnNumber\":2811}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"259\",\"url\":\"http://localhost:3000/student\",\"lineNumber\":0,\"columnNumber\":2877}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"17\",\"url\":\"http://localhost:3000/_next/static/chunks/node_modules_next_dist_client_0_90u2t._.js\",\"lineNumber\":11381,\"columnNumber\":33}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"345\",\"url\":\"http://localhost:3000/student/history\",\"lineNumber\":0,\"columnNumber\":2811}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"360\",\"url\":\"http://localhost:3000/student\",\"lineNumber\":0,\"columnNumber\":2877}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"366\",\"url\":\"http://localhost:3000/student/history\",\"lineNumber\":0,\"columnNumber\":2811}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"367\",\"url\":\"http://localhost:3000/student\",\"lineNumber\":0,\"columnNumber\":2877}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"374\",\"url\":\"http://localhost:3000/student/history\",\"lineNumber\":0,\"columnNumber\":2811}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"388\",\"url\":\"http://localhost:3000/student\",\"lineNumber\":0,\"columnNumber\":2877}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"394\",\"url\":\"http://localhost:3000/student/history\",\"lineNumber\":0,\"columnNumber\":2811}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"395\",\"url\":\"http://localhost:3000/student\",\"lineNumber\":0,\"columnNumber\":2877}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"398\",\"url\":\"http://localhost:3000/student/history\",\"lineNumber\":0,\"columnNumber\":2811}}}}",
+    "{\"code\":\"PerformanceIssue\",\"details\":{\"performanceIssueDetails\":{\"performanceIssueType\":\"DocumentCookie\",\"sourceCodeLocation\":{\"scriptId\":\"417\",\"url\":\"http://localhost:3000/student\",\"lineNumber\":0,\"columnNumber\":2877}}}}"
+  ]
+}

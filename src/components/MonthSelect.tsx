@@ -1,6 +1,7 @@
 "use client";
 import { monthLabel } from "@/lib/months";
-export function MonthSelect({
+import { memo } from 'react';
+export const MonthSelect = memo(function MonthSelect({
   months,
   value,
   onChange,
@@ -28,4 +29,4 @@ export function MonthSelect({
       </select>
     </div>
   );
-}
+});

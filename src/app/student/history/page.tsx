@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import Form from "next/form";
+import { historyPage, historyCursor } from "@/lib/history";
+import { HistoryPagination } from "@/components/HistoryPagination";
 import { AppHeader } from "@/components/AppHeader";
 import { HistoryTable } from "@/components/HistoryTable";
-export default async function History() {
+export default async function History({
+  searchParams,
+}: {
+  searchParams: Promise<{ before?: string }>;
+}) {
   const user = await requireUser("STUDENT");
-  const submissions = await db.quadChartSubmission.findMany({
-    where: { studentId: user.id },
-    orderBy: { month: "desc" },
-  });
+  const before = historyCursor((await searchParams).before);
+  const { submissions, next } = await historyPage(user.id, before);
   return (
     <>
       <AppHeader user={user} />
@@ -26,9 +30,14 @@ export default async function History() {
           </div>
         </div>
         <HistoryTable submissions={submissions} />
+        <HistoryPagination
+          base="/student/history"
+          before={before}
+          next={next}
+        />
         <div className="panel mt-6">
           <h3>Start or continue another month</h3>
-          <form action="/student" className="filters mt-4">
+          <Form action="/student" className="filters mt-4">
             <div>
               <label htmlFor="history-month">Month</label>
               <input
@@ -40,7 +49,7 @@ export default async function History() {
               />
             </div>
             <button className="button secondary">Open month</button>
-          </form>
+          </Form>
         </div>
       </main>
     </>

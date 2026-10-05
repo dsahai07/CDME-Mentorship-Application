@@ -9,12 +9,14 @@ import { AppHeader } from "@/components/AppHeader";
 import { HistoryTable } from "@/components/HistoryTable";
 import { QuadGrid } from "@/components/QuadBox";
 import { StatusBadge } from "@/components/StatusBadge";
+import { historyPage, historyCursor } from "@/lib/history";
+import { HistoryPagination } from "@/components/HistoryPagination";
 export default async function StudentHistory({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string; months?: string }>;
+  searchParams: Promise<{ view?: string; months?: string; before?: string }>;
 }) {
   const user = await requireUser("MANAGER");
   const { id } = await params;
@@ -23,11 +25,18 @@ export default async function StudentHistory({
     if (e instanceof AppError) notFound();
     throw e;
   });
-  const submissions = await db.quadChartSubmission.findMany({
-    where: { studentId: id },
-    orderBy: { month: "desc" },
-  });
   const count = query.months === "3" ? 3 : 6;
+  const before = historyCursor(query.before);
+  const [submissions, history] = await Promise.all([
+    query.view === "timeline"
+      ? db.quadChartSubmission.findMany({
+          where: { studentId: id },
+          orderBy: { month: "desc" },
+          take: count,
+        })
+      : Promise.resolve([]),
+    query.view !== "timeline" ? historyPage(id, before) : Promise.resolve(null),
+  ]);
   return (
     <>
       <AppHeader user={user} />
@@ -81,7 +90,14 @@ export default async function StudentHistory({
             {!submissions.length && <p>No charts yet.</p>}
           </div>
         ) : (
-          <HistoryTable submissions={submissions} />
+          <>
+            <HistoryTable submissions={history!.submissions} />
+            <HistoryPagination
+              base={`/manager/students/${id}`}
+              before={before}
+              next={history!.next}
+            />
+          </>
         )}
       </main>
     </>

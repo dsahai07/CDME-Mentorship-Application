@@ -5,7 +5,10 @@ import { StatusBadge } from "./StatusBadge";
 export function HistoryTable({
   submissions,
 }: {
-  submissions: QuadChartSubmission[];
+  submissions: Pick<
+    QuadChartSubmission,
+    "id" | "month" | "status" | "submittedAt"
+  >[];
 }) {
   return submissions.length ? (
     <div className="table-wrap">

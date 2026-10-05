@@ -13,10 +13,11 @@ export function monthsBack(count = 24, from = currentMonth()) {
     return d.toISOString().slice(0, 7);
   });
 }
-export function monthLabel(month: string) {
-  return new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-US", {
+const monthFormatter = new Intl.DateTimeFormat("en-US", {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  });
+});
+export function monthLabel(month: string) {
+  return monthFormatter.format(new Date(`${month}-01T12:00:00Z`));
 }

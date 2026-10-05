@@ -1,4 +1,4 @@
-import { fields, type Answers } from "@/lib/validation";
+import { fields, type Answers } from "@/lib/fields";
 import { LEARNED_REQUIRED, MAX_ANSWER_LENGTH } from "@/lib/config";
 import { useId } from "react";
 export function QuadBox({
@@ -9,7 +9,7 @@ export function QuadBox({
 }: {
   index: number;
   value: string;
-  onChange?: (value: string) => void;
+  onChange?: (key: keyof Answers, value: string) => void;
   readOnly?: boolean;
 }) {
   const field = fields[index];
@@ -34,7 +34,7 @@ export function QuadBox({
         <textarea
           id={id}
           value={value}
-          onChange={(e) => onChange?.(e.target.value)}
+          onChange={(e) => onChange?.(field.key, e.target.value)}
           placeholder={field.placeholder}
           maxLength={MAX_ANSWER_LENGTH}
           required={index < 3 || LEARNED_REQUIRED}

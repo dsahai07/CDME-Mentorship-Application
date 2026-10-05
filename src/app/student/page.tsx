@@ -16,11 +16,18 @@ export default async function StudentPage({
   const query = await searchParams;
   const parsed = monthSchema.safeParse(query.month);
   const month = parsed.success ? parsed.data : currentMonth();
-  const submissions = await db.quadChartSubmission.findMany({
-    where: { studentId: user.id },
-    orderBy: { month: "desc" },
-  });
-  const selected = submissions.find((s) => s.month === month);
+  const [submissions, selected] = await Promise.all([
+    db.quadChartSubmission.findMany({
+      where: { studentId: user.id },
+      select: { month: true, status: true },
+    }),
+    db.quadChartSubmission.findUnique({
+      where: { studentId_month: { studentId: user.id, month } },
+    }),
+  ]);
+  const lockedMonths = new Set(
+    submissions.filter((s) => s.status !== "DRAFT").map((s) => s.month),
+  );
   const locked = selected && selected.status !== "DRAFT";
   const months = [
     ...new Set([
@@ -32,9 +39,7 @@ export default async function StudentPage({
       ...submissions.map((s) => s.month),
     ]),
   ]
-    .filter(
-      (m) => !submissions.some((s) => s.month === m && s.status !== "DRAFT"),
-    )
+    .filter((m) => !lockedMonths.has(m))
     .sort()
     .reverse();
   return (
@@ -71,7 +76,16 @@ export default async function StudentPage({
             key={month}
             month={month}
             months={months}
-            initial={selected || null}
+            initial={
+              selected
+                ? {
+                    workedOn: selected.workedOn,
+                    needHelpWith: selected.needHelpWith,
+                    planningNext: selected.planningNext,
+                    learned: selected.learned,
+                  }
+                : null
+            }
             studentId={user.id}
           />
         )}

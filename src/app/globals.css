@@ -1,4 +1,22 @@
 @import "tailwindcss";
+.skeleton {
+  background: #dddfe3;
+  border-radius: 8px;
+}
+.skeleton-title {
+  width: 45%;
+  height: 36px;
+  margin-bottom: 32px;
+}
+.skeleton-line {
+  height: 20px;
+  width: 60%;
+  margin-bottom: 20px;
+}
+.skeleton-body {
+  height: 190px;
+  opacity: 0.5;
+}
 :root {
   --scarlet: #a6192e;
   --wine: #6b0f1a;

@@ -24,14 +24,13 @@ for (const path of [
   const r = await fetch(base + path, { headers: { Cookie: manager } });
   assert.equal(r.status, 200, path);
 }
-assert.equal(
-  (
-    await fetch(`${base}/manager/students/student-4`, {
-      headers: { Cookie: manager },
-    })
-  ).status,
-  404,
-);
+const denied = await fetch(`${base}/manager/students/student-4`, { headers: { Cookie: manager } });
+// Next's loading boundary streams a 200 shell before notFound resolves.
+// Verify denial and absence of protected data, not just the transport status.
+assert.ok([200, 404].includes(denied.status));
+const deniedBody = await denied.text();
+assert.match(deniedBody, /Page not found/);
+assert.ok(!deniedBody.includes('Casey Nguyen'));
 assert.equal(
   (
     await fetch(`${base}/api/submissions`, {

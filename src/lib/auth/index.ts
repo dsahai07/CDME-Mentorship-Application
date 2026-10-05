@@ -4,6 +4,7 @@ import type { User, Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/policy";
 import { verifySession } from "./session";
+import { cache } from "react";
 export const SESSION_COOKIE = "cdme-session";
 // Entra replaces this provider; pages only depend on getUser/requireUser.
 export interface AuthProvider {
@@ -23,9 +24,10 @@ const devProvider: AuthProvider = {
   },
 };
 export const authProvider: AuthProvider = devProvider;
-export async function getUser() {
+// Request-scoped only: never retain roles or assignments between requests.
+export const getUser = cache(async () => {
   return authProvider.getUser();
-}
+});
 export async function requireUser(role?: Role) {
   const user = await getUser();
   if (!user) redirect("/login");

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import "@fontsource/lato/700.css";
-import "@fontsource/lato/900.css";
-import "@fontsource/open-sans/400.css";
-import "@fontsource/open-sans/600.css";
+import "@fontsource/lato/latin-700.css";
+import "@fontsource/lato/latin-900.css";
+import "@fontsource/open-sans/latin-400.css";
+import "@fontsource/open-sans/latin-600.css";
 import "./globals.css";
 export const metadata: Metadata = {
   title: "CDME Quad Chart",

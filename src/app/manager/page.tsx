@@ -5,6 +5,7 @@ import { currentMonth, monthLabel } from "@/lib/months";
 import { monthSchema } from "@/lib/validation";
 import { AppHeader } from "@/components/AppHeader";
 import { StatusBadge } from "@/components/StatusBadge";
+import Form from "next/form";
 export default async function Dashboard({
   searchParams,
 }: {
@@ -14,17 +15,33 @@ export default async function Dashboard({
   const query = await searchParams;
   const parsed = monthSchema.safeParse(query.month);
   const month = parsed.success ? parsed.data : currentMonth();
-  const students = await db.user.findMany({
-    where: { managerId: user.id, role: "STUDENT" },
-    include: { submissions: { orderBy: { month: "desc" } } },
-    orderBy: { name: "asc" },
-  });
+  const [students, latest] = await Promise.all([
+    db.user.findMany({
+      where: { managerId: user.id, role: "STUDENT" },
+      include: {
+        submissions: {
+          where: { month },
+          select: { id: true, month: true, status: true },
+        },
+      },
+      orderBy: { name: "asc" },
+    }),
+    db.quadChartSubmission.groupBy({
+      by: ["studentId"],
+      where: {
+        student: { managerId: user.id, role: "STUDENT" },
+        submittedAt: { not: null },
+      },
+      _max: { submittedAt: true },
+    }),
+  ]);
+  const latestByStudent = new Map(
+    latest.map((s) => [s.studentId, s._max.submittedAt]),
+  );
   const rows = students.map((student) => ({
     student,
     chart: student.submissions.find((s) => s.month === month),
-    last: student.submissions
-      .filter((s) => s.submittedAt)
-      .sort((a, b) => b.submittedAt!.getTime() - a.submittedAt!.getTime())[0],
+    last: { submittedAt: latestByStudent.get(student.id) },
   }));
   const filtered = rows.filter(
     (row) =>
@@ -66,7 +83,7 @@ export default async function Dashboard({
             </div>
           ))}
         </div>
-        <form className="filters">
+        <Form action="/manager" className="filters">
           <div>
             <label htmlFor="filter-month">Month</label>
             <input
@@ -89,7 +106,7 @@ export default async function Dashboard({
             </select>
           </div>
           <button className="button secondary">Apply filters</button>
-        </form>
+        </Form>
         <div className="table-wrap">
           <table>
             <thead>
