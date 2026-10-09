@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
-import "@fontsource/lato/latin-700.css";
-import "@fontsource/lato/latin-900.css";
-import "@fontsource/open-sans/latin-400.css";
-import "@fontsource/open-sans/latin-600.css";
+import { Toaster } from "sonner";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "CDME Quad Chart",
-  description: "Monthly reflection and mentorship at CDME",
+  title: { default: "CDME Mentorship", template: "%s · CDME" },
+  description:
+    "A little reflection. A clearer path forward. Monthly mentorship at Ohio State’s Center for Design and Manufacturing Excellence.",
 };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <Toaster richColors position="bottom-right" />
+      </body>
     </html>
   );
 }

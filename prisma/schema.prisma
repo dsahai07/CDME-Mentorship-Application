@@ -1,58 +1,246 @@
 generator client {
   provider = "prisma-client-js"
 }
+
 datasource db {
-  provider = "sqlite"
-  url = env("DATABASE_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
+
 enum Role {
   STUDENT
   MANAGER
   ADMIN
 }
-enum SubmissionStatus {
+
+enum FieldSource {
+  MANUAL
+  DIRECTORY
+  IMPORT
+}
+
+enum PeriodStatus {
+  UPCOMING
+  OPEN
+  CLOSED
+}
+
+enum ReflectionStatus {
   DRAFT
   SUBMITTED
+}
+
+enum ReviewStatus {
+  NOT_REVIEWED
   REVIEWED
+  FOLLOW_UP
 }
+
+enum Visibility {
+  SHARED
+  MANAGER_ONLY
+}
+
+enum NotificationType {
+  PERIOD_OPENED
+  REMINDER
+  REFLECTION_SUBMITTED
+  REVIEW_POSTED
+  COMMENT_ADDED
+  FOLLOW_UP_FLAGGED
+}
+
 model User {
-  id String @id @default(cuid())
-  name String
-  email String @unique
-  role Role @default(STUDENT)
-  jobTitle String @default("")
-  photoUrl String?
-  managerId String?
-  manager User? @relation("Assignments", fields: [managerId], references: [id], onDelete: SetNull)
-  students User[] @relation("Assignments")
-  submissions QuadChartSubmission[]
-  comments ManagerComment[]
-  @@index([managerId])
+  id             String                  @id @default(cuid())
+  email          String                  @unique
+  name           String
+  jobTitle       String?
+  jobTitleSource FieldSource?
+  role           Role                    @default(STUDENT)
+  isActive       Boolean                 @default(true)
+  entraOid       String?                 @unique
+  lastLoginAt    DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  divisions      DivisionMember[]
+  mentors        MentorAssignment[]      @relation("StudentAssignments")
+  mentees        MentorAssignment[]      @relation("ManagerAssignments")
+  reflections    Reflection[]            @relation("StudentReflections")
+  reviews        Reflection[]            @relation("Reviews")
+  comments       Comment[]
+  notifications  Notification[]
+  preferences    NotificationPreference?
+  auditLogs      AuditLog[]
 }
-model QuadChartSubmission {
-  id String @id @default(cuid())
+
+model Division {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String?
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  members     DivisionMember[]
+}
+
+model DivisionMember {
+  id         String      @id @default(cuid())
+  userId     String
+  divisionId String
+  source     FieldSource @default(MANUAL)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  division   Division    @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, divisionId])
+}
+
+model MentorAssignment {
+  id        String      @id @default(cuid())
   studentId String
-  student User @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  month String
-  workedOn String @default("")
-  needHelpWith String @default("")
-  planningNext String @default("")
-  learned String @default("")
-  status SubmissionStatus @default(DRAFT)
-  submittedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  comments ManagerComment[]
-  @@unique([studentId, month])
-  @@index([month, status])
-}
-model ManagerComment {
-  id String @id @default(cuid())
-  submissionId String
-  submission QuadChartSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   managerId String
-  manager User @relation(fields: [managerId], references: [id], onDelete: Restrict)
-  body String
-  createdAt DateTime @default(now())
-  @@index([submissionId, createdAt])
+  startDate DateTime    @default(now())
+  endDate   DateTime?
+  isPrimary Boolean     @default(true)
+  source    FieldSource @default(MANUAL)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  student   User        @relation("StudentAssignments", fields: [studentId], references: [id], onDelete: Restrict)
+  manager   User        @relation("ManagerAssignments", fields: [managerId], references: [id], onDelete: Restrict)
+
+  @@index([managerId, endDate])
+  @@index([studentId, endDate])
+}
+
+model ReviewPeriod {
+  id             String         @id @default(cuid())
+  month          DateTime       @unique @db.Date
+  label          String
+  opensAt        DateTime
+  dueAt          DateTime
+  status         PeriodStatus   @default(UPCOMING)
+  statusOverride PeriodStatus?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  reflections    Reflection[]
+  notifications  Notification[]
+}
+
+model Prompt {
+  id        String             @id @default(cuid())
+  key       String             @unique
+  label     String
+  helpText  String?
+  sortOrder Int
+  isActive  Boolean            @default(true)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  answers   ReflectionAnswer[]
+  comments  Comment[]
+}
+
+model Reflection {
+  id                   String             @id @default(cuid())
+  studentId            String
+  periodId             String
+  status               ReflectionStatus   @default(DRAFT)
+  submittedAt          DateTime?
+  reviewStatus         ReviewStatus       @default(NOT_REVIEWED)
+  reviewedById         String?
+  reviewedAt           DateTime?
+  studentTitleSnapshot String             @default("")
+  version              Int                @default(0)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  student              User               @relation("StudentReflections", fields: [studentId], references: [id], onDelete: Restrict)
+  period               ReviewPeriod       @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  reviewer             User?              @relation("Reviews", fields: [reviewedById], references: [id], onDelete: Restrict)
+  answers              ReflectionAnswer[]
+  comments             Comment[]
+  notifications        Notification[]
+
+  @@unique([studentId, periodId])
+  @@index([periodId, status])
+  @@index([reviewStatus])
+}
+
+model ReflectionAnswer {
+  id                  String     @id @default(cuid())
+  reflectionId        String
+  promptId            String
+  body                String     @default("")
+  promptLabelSnapshot String
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  reflection          Reflection @relation(fields: [reflectionId], references: [id], onDelete: Restrict)
+  prompt              Prompt     @relation(fields: [promptId], references: [id], onDelete: Restrict)
+
+  @@unique([reflectionId, promptId])
+}
+
+model Comment {
+  id           String     @id @default(cuid())
+  reflectionId String
+  promptId     String?
+  authorId     String
+  body         String
+  parentId     String?
+  visibility   Visibility @default(SHARED)
+  editedAt     DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  reflection   Reflection @relation(fields: [reflectionId], references: [id], onDelete: Restrict)
+  prompt       Prompt?    @relation(fields: [promptId], references: [id], onDelete: Restrict)
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  parent       Comment?   @relation("Replies", fields: [parentId], references: [id], onDelete: Restrict)
+  replies      Comment[]  @relation("Replies")
+
+  @@index([reflectionId, createdAt])
+}
+
+model Notification {
+  id           String           @id @default(cuid())
+  userId       String
+  type         NotificationType
+  reflectionId String?
+  periodId     String?
+  title        String
+  body         String
+  dedupeKey    String?          @unique
+  readAt       DateTime?
+  emailedAt    DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  user         User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reflection   Reflection?      @relation(fields: [reflectionId], references: [id], onDelete: Restrict)
+  period       ReviewPeriod?    @relation(fields: [periodId], references: [id], onDelete: Restrict)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model NotificationPreference {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  emailReminders Boolean  @default(true)
+  emailReviews   Boolean  @default(true)
+  emailComments  Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, createdAt])
 }

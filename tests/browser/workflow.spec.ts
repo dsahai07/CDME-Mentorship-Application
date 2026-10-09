@@ -1,118 +1,260 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 const db = new PrismaClient();
-const month = "2001-01";
+let studentId: string;
+const email = "browser.workflow@osu.edu";
+async function login(page: Page, name: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Preview a workspace").selectOption({ label: name });
+  await page
+    .getByRole("button", { name: "Continue with demo profile" })
+    .click();
+  await expect(page).toHaveURL(/\/dashboard/);
+}
+async function logout(page: Page) {
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+}
+test.beforeAll(async () => {
+  studentId = (
+    await db.user.create({
+      data: {
+        name: "Browser Workflow Student",
+        email,
+        jobTitle: "Student Technician",
+        jobTitleSource: "MANUAL",
+      },
+    })
+  ).id;
+});
 test.afterAll(async () => {
-  await db.quadChartSubmission.deleteMany({
-    where: { studentId: "student-5", month },
+  if (studentId) {
+    const ids = (
+      await db.reflection.findMany({
+        where: { studentId },
+        select: { id: true },
+      })
+    ).map((r) => r.id);
+    const comments = await db.comment.findMany({
+      where: { reflectionId: { in: ids } },
+      select: { id: true },
+    });
+    const assignmentIds = (
+      await db.mentorAssignment.findMany({
+        where: { studentId },
+        select: { id: true },
+      })
+    ).map((a) => a.id);
+    await db.notification.deleteMany({
+      where: { OR: [{ userId: studentId }, { reflectionId: { in: ids } }] },
+    });
+    await db.comment.deleteMany({
+      where: { reflectionId: { in: ids }, parentId: { not: null } },
+    });
+    await db.comment.deleteMany({ where: { reflectionId: { in: ids } } });
+    await db.reflectionAnswer.deleteMany({
+      where: { reflectionId: { in: ids } },
+    });
+    await db.reflection.deleteMany({ where: { studentId } });
+    await db.mentorAssignment.deleteMany({ where: { studentId } });
+    await db.notificationPreference.deleteMany({
+      where: { userId: studentId },
+    });
+    await db.auditLog.deleteMany({
+      where: {
+        OR: [
+          { actorId: studentId },
+          {
+            entityId: {
+              in: [
+                ...ids,
+                ...comments.map((c) => c.id),
+                ...assignmentIds,
+                studentId,
+              ],
+            },
+          },
+        ],
+      },
+    });
+    await db.user.delete({ where: { id: studentId } });
+  }
+  const prompt = await db.prompt.findUnique({
+    where: { key: "browser_fifth_prompt" },
   });
-  await db.user.deleteMany({ where: { email: "browser-test@example.edu" } });
+  if (prompt) {
+    await db.auditLog.deleteMany({ where: { entityId: prompt.id } });
+    await db.prompt.delete({ where: { id: prompt.id } });
+  }
   await db.$disconnect();
 });
-test("student autosave and submission, manager feedback/review/reopen, admin editing, mobile layout", async ({
+test("admin assignment → student autosave/submit → private manager review → student feedback", async ({
   page,
 }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  async function login(id: string) {
-    await page.context().clearCookies();
-    await page.goto("/login");
-    await page.getByLabel("Development profile").selectOption(id);
-    await page.getByRole("button", { name: "Enter workspace" }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-  }
-  await login("student-5");
-  await page.goto(`/student?month=${month}`);
+  await login(page, "Morgan Hayes · admin");
+  await page.getByRole("link", { name: "Assignments", exact: true }).click();
   await page
-    .getByRole("textbox", {
-      name: "WHAT YOU WORKED ON THIS MONTH",
-      exact: true,
-    })
-    .fill("Browser verification: inspected a precision fixture.");
+    .getByRole("button", { name: "Assign mentor", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Assign a mentor" });
+  await dialog.getByLabel("Student", { exact: true }).selectOption(studentId);
+  await dialog
+    .getByLabel("Manager", { exact: true })
+    .selectOption({ label: "Jordan Ellis" });
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByRole("row").filter({ hasText: "Browser Workflow Student" }),
+  ).toContainText("Jordan Ellis");
+  await logout(page);
+  await login(page, "Browser Workflow Student · student");
+  await page.getByRole("link", { name: "This month", exact: true }).click();
   await page
-    .getByRole("textbox", { name: "WHAT YOU NEED HELP WITH", exact: true })
-    .fill("Review the inspection plan.");
-  await page
-    .getByRole("textbox", {
-      name: "WHAT ARE YOU PLANNING FOR NEXT MONTH",
-      exact: true,
-    })
-    .fill("Validate the prototype.");
-  await expect(page.getByRole("status")).toHaveText("All changes saved");
+    .getByLabel("What I worked on", { exact: true })
+    .fill("Browser verification: completed a useful manufacturing experiment.");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Saved" }),
+  ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("textbox", {
-      name: "WHAT YOU WORKED ON THIS MONTH",
-      exact: true,
-    }),
-  ).toHaveValue("Browser verification: inspected a precision fixture.");
-  await page.setViewportSize({ width: 1440, height: 1000 });
+    page.getByLabel("What I worked on", { exact: true }),
+  ).toHaveValue(/manufacturing experiment/);
+  await page
+    .getByRole("button", { name: "Submit reflection", exact: true })
+    .click();
+  await expect(
+    page.getByText("Your reflection is submitted.", { exact: false }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Edit reflection" }).click();
+  await page
+    .getByLabel("What I learned", { exact: true })
+    .fill("Document measurements while the setup is fresh.");
+  await page
+    .getByRole("button", { name: "Submit reflection", exact: true })
+    .click();
+  await expect(
+    page.getByText("Your reflection is submitted.", { exact: false }),
+  ).toBeVisible();
+  const reflection = await db.reflection.findFirstOrThrow({
+    where: { studentId },
+  });
+  await logout(page);
+  await login(page, "Jordan Ellis · manager");
+  await page.goto(`/team/${studentId}/${reflection.periodId}`);
+  await page
+    .getByLabel("Comment on reflection", { exact: true })
+    .fill("Shared encouragement from your mentor.");
+  await page
+    .locator(".discussion.card")
+    .getByRole("button", { name: "Post comment" })
+    .click();
+  await expect(
+    page.getByText("Shared encouragement from your mentor.", { exact: true }),
+  ).toBeVisible();
+  await page
+    .locator(".discussion.card")
+    .getByLabel("Comment visibility")
+    .selectOption("MANAGER_ONLY");
+  await page
+    .getByLabel("Comment on reflection", { exact: true })
+    .fill("PRIVATE-BROWSER-NOTE-8675309");
+  await page
+    .locator(".discussion.card")
+    .getByRole("button", { name: "Post comment" })
+    .click();
+  await expect(
+    page.getByText("PRIVATE-BROWSER-NOTE-8675309", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Mark reviewed", exact: true })
+    .click();
+  await expect(
+    page.locator(".reflection-profile").getByText("Reviewed", { exact: true }),
+  ).toBeVisible();
+  await logout(page);
+  await login(page, "Browser Workflow Student · student");
+  await page.goto(`/reflections/${reflection.periodId}`);
+  await expect(
+    page.getByText("Shared encouragement from your mentor.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("PRIVATE-BROWSER-NOTE-8675309")).toHaveCount(0);
+  expect(await page.content()).not.toContain("PRIVATE-BROWSER-NOTE-8675309");
+  await expect(
+    page.getByRole("button", { name: "Edit reflection" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Users", exact: true }),
+  ).toHaveCount(0);
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(axe.violations).toEqual([]);
   await page.screenshot({
-    path: "test-results/student-desktop.png",
+    path: "reports/student-reviewed-desktop.png",
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: "reports/student-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "My history" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Every month tells a story." }),
+  ).toBeVisible();
+});
+test("admin can add a fifth prompt and students see it without a code change", async ({
+  page,
+}) => {
+  await login(page, "Morgan Hayes · admin");
+  await page.goto("/admin/prompts");
+  await page.getByRole("button", { name: "Add prompt", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a reflection prompt" });
+  await dialog.getByLabel("Stable key").fill("browser_fifth_prompt");
+  await dialog
+    .getByLabel("Question", { exact: true })
+    .fill("What made you proud?");
+  await dialog.getByLabel("Help text").fill("A fifth dynamic question.");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).not.toBeVisible();
+  await logout(page);
+  await login(page, "Alex Rivera · student");
+  await page.goto("/reflections");
+  await expect(
+    page.getByLabel("What made you proud?", { exact: true }),
+  ).toBeVisible();
+  expect(await page.locator(".quad-card").count()).toBe(5);
   await page.screenshot({
-    path: "test-results/student-mobile.png",
+    path: "reports/five-prompts-desktop.png",
     fullPage: true,
   });
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("button", { name: "Submit quad chart" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Confirm submission" }).click();
-  await expect(page).toHaveURL(/\/submissions\//);
-  const detail = new URL(page.url()).pathname;
-  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
-  await expect(page.locator("textarea")).toHaveCount(0);
-  await login("manager-1");
-  await page.goto(detail);
-  await expect(
-    page.getByRole("heading", { name: "Page not found" }),
-  ).toBeVisible();
-  await login("manager-2");
+  await logout(page);
+  await login(page, "Morgan Hayes · admin");
+  await page.goto("/admin/prompts");
+  const row = page
+    .locator(".prompt-row")
+    .filter({ hasText: "What made you proud?" });
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = page
+    .getByRole("dialog", { name: "Edit reflection prompt" })
+    .filter({ visible: true });
+  await edit.getByLabel("Status", { exact: true }).selectOption("false");
+  await edit.getByRole("button", { name: "Save changes" }).click();
+  await expect(edit).not.toBeVisible();
+  await logout(page);
+  await login(page, "Alex Rivera · student");
   await page.screenshot({
-    path: "test-results/manager-desktop.png",
+    path: "reports/dashboard-desktop.png",
     fullPage: true,
   });
-  await page.goto(detail);
-  await page
-    .getByLabel("Add feedback")
-    .fill("Let’s review the inspection plan together.");
-  await page.getByRole("button", { name: "Post feedback" }).click();
-  await expect(
-    page.getByText("Let’s review the inspection plan together."),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Mark as reviewed" }).click();
-  await expect(page.getByText("Reviewed", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Reopen for editing" }).click();
-  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
-  await login("student-5");
-  await page.goto(detail);
-  await expect(
-    page.getByText("Let’s review the inspection plan together."),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Continue editing" }).click();
-  await expect(
-    page.getByRole("textbox", {
-      name: "WHAT YOU WORKED ON THIS MONTH",
-      exact: true,
-    }),
-  ).toBeEditable();
-  await login("admin");
-  await page.getByLabel("Full name", { exact: true }).fill("Browser Test");
-  await page
-    .getByLabel("Email", { exact: true })
-    .fill("browser-test@example.edu");
-  await page.getByLabel("Assigned manager").selectOption("manager-2");
-  await page.getByRole("button", { name: "Save user" }).click();
-  await expect(page.getByRole("status")).toHaveText("Browser Test saved.");
-  await expect(
-    page.getByRole("row").filter({ hasText: "browser-test@example.edu" }),
-  ).toContainText("Taylor Chen");
+  await page.goto("/reflections");
+  await expect(page.locator(".quad-card")).toHaveCount(4);
   await page.screenshot({
-    path: "test-results/admin-desktop.png",
+    path: "reports/quad-editor-desktop.png",
     fullPage: true,
   });
-  expect(errors).toEqual([]);
 });

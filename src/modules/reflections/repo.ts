@@ -1,0 +1,125 @@
+import { db } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
+export const activeWhere = (now = new Date()) => ({
+  startDate: { lte: now },
+  OR: [{ endDate: null }, { endDate: { gt: now } }],
+  manager: { isActive: true },
+});
+export function reflectionRepo(tx: Prisma.TransactionClient = db) {
+  return {
+    get: (id: string) =>
+      tx.reflection.findUnique({
+        where: { id },
+        include: {
+          period: true,
+          answers: {
+            include: { prompt: true },
+            orderBy: { prompt: { sortOrder: "asc" } },
+          },
+          student: {
+            include: {
+              mentors: { where: activeWhere(), select: { managerId: true } },
+            },
+          },
+        },
+      }),
+    byPeriod: (studentId: string, periodId: string) =>
+      tx.reflection.findUnique({
+        where: { studentId_periodId: { studentId, periodId } },
+        select: { id: true },
+      }),
+    period: (id: string) => tx.reviewPeriod.findUnique({ where: { id } }),
+    prompts: () =>
+      tx.prompt.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+    create: (
+      studentId: string,
+      periodId: string,
+      prompts: { id: string; label: string }[],
+    ) =>
+      tx.reflection.upsert({
+        where: { studentId_periodId: { studentId, periodId } },
+        update: {},
+        create: {
+          studentId,
+          periodId,
+          answers: {
+            create: prompts.map((p) => ({
+              promptId: p.id,
+              promptLabelSnapshot: p.label,
+            })),
+          },
+        },
+      }),
+    update: (
+      id: string,
+      version: number,
+      data: Prisma.ReflectionUncheckedUpdateManyInput,
+    ) =>
+      tx.reflection.updateMany({
+        where: { id, version },
+        data: { ...data, version: { increment: 1 } },
+      }),
+    answer: (
+      reflectionId: string,
+      promptId: string,
+      body: string,
+      label: string,
+    ) =>
+      tx.reflectionAnswer.upsert({
+        where: { reflectionId_promptId: { reflectionId, promptId } },
+        create: { reflectionId, promptId, body, promptLabelSnapshot: label },
+        update: { body, promptLabelSnapshot: label },
+      }),
+    notify: (data: Prisma.NotificationCreateManyInput[]) =>
+      tx.notification.createMany({ data, skipDuplicates: true }),
+    audit: (
+      actorId: string,
+      action: string,
+      entityId: string,
+      metadata: Prisma.InputJsonValue = {},
+    ) =>
+      tx.auditLog.create({
+        data: { actorId, action, entityType: "Reflection", entityId, metadata },
+      }),
+    history: (studentId: string, page: number, year?: number) =>
+      tx.reflection.findMany({
+        where: {
+          studentId,
+          ...(year
+            ? {
+                period: {
+                  month: {
+                    gte: new Date(`${year}-01-01T00:00:00Z`),
+                    lt: new Date(`${year + 1}-01-01T00:00:00Z`),
+                  },
+                },
+              }
+            : {}),
+        },
+        include: {
+          period: true,
+          answers: {
+            include: { prompt: true },
+            orderBy: { prompt: { sortOrder: "asc" } },
+          },
+        },
+        orderBy: { period: { month: "desc" } },
+        skip: (page - 1) * 12,
+        take: 13,
+      }),
+    student: (id: string) =>
+      tx.user.findUnique({
+        where: { id },
+        include: {
+          mentors: { where: activeWhere(), select: { managerId: true } },
+          divisions: { include: { division: true } },
+        },
+      }),
+  };
+}
+export const transaction = <T>(
+  run: (repo: ReturnType<typeof reflectionRepo>) => Promise<T>,
+) => db.$transaction((tx) => run(reflectionRepo(tx)), { timeout: 15000 });
