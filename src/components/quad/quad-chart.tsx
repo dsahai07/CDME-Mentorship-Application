@@ -22,12 +22,14 @@ export function QuadChart({
   mode,
   onChange,
   comments,
+  disabled = false,
 }: {
   prompts: QuadPrompt[];
   answers: QuadAnswer[];
   mode: "edit" | "readonly";
   onChange?: (id: string, value: string) => void;
   comments?: (promptId: string) => React.ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <div className="quad-grid">
@@ -67,6 +69,7 @@ export function QuadChart({
             {mode === "edit" ? (
               <>
                 <textarea
+                  disabled={disabled}
                   id={`answer-${prompt.id}`}
                   aria-describedby={`help-${prompt.id}`}
                   value={answer?.body || ""}

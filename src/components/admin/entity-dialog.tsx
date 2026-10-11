@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useTransition } from "react";
+import { useId, useRef, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -38,6 +38,7 @@ export function EntityDialog({
   booleanKeys?: string[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const formId = useId();
   const [pending, start] = useTransition();
   const { register, handleSubmit, reset } = useForm<Record<string, string>>({
     resolver: zodResolver(z.record(z.string(), z.string())),
@@ -82,10 +83,11 @@ export function EntityDialog({
         <form onSubmit={submit}>
           <div className="form-fields">
             {fields.map((field) => (
-              <label key={field.key}>
-                <span>{field.label}</span>
+              <div key={field.key}>
+                <label htmlFor={`${formId}-${field.key}`}><span>{field.label}</span></label>
                 {field.type === "select" ? (
                   <select
+                    id={`${formId}-${field.key}`}
                     {...register(field.key)}
                     required={field.required}
                     disabled={field.disabled}
@@ -98,12 +100,14 @@ export function EntityDialog({
                   </select>
                 ) : field.type === "textarea" ? (
                   <textarea
+                    id={`${formId}-${field.key}`}
                     {...register(field.key)}
                     required={field.required}
                     rows={3}
                   />
                 ) : (
                   <input
+                    id={`${formId}-${field.key}`}
                     {...register(field.key)}
                     type={field.type || "text"}
                     required={field.required}
@@ -111,7 +115,7 @@ export function EntityDialog({
                   />
                 )}
                 {field.help && <small className="muted">{field.help}</small>}
-              </label>
+              </div>
             ))}
           </div>
           <div className="modal-footer">

@@ -7,6 +7,7 @@ export const listComments = (
   page: number,
 ) =>
   db.comment.findMany({
+    relationLoadStrategy: "join",
     where: {
       reflectionId,
       deletedAt: null,

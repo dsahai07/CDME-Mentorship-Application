@@ -2,7 +2,9 @@ import EmbeddedPostgres from "embedded-postgres";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-const databaseDir = resolve(".local/postgres-native");
+import { homedir } from "node:os";
+if (existsSync(".env")) process.loadEnvFile();
+const databaseDir = process.env.LOCAL_DATABASE_DIR || resolve(process.env.LOCALAPPDATA || resolve(homedir(), ".local/share"), "CDME-Mentorship/postgres-v1");
 await mkdir(databaseDir, { recursive: true });
 const database = new EmbeddedPostgres({
   databaseDir,
@@ -28,9 +30,7 @@ if (
 )
   await database.createDatabase("cdme");
 await client.end();
-console.log(
-  "PostgreSQL ready at 127.0.0.1:5435. Data: .local/postgres-native. Keep this terminal open.",
-);
+console.log(`PostgreSQL ready at 127.0.0.1:5435. Data: ${databaseDir}. Keep this terminal open.`);
 process.on("SIGINT", async () => {
   await database.stop();
   process.exit(0);

@@ -10,6 +10,7 @@ export const listTeam = (
   page: number,
 ) =>
   db.user.findMany({
+    relationLoadStrategy: "join",
     where: {
       role: "STUDENT",
       isActive: true,

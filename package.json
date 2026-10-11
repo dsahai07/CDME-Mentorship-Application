@@ -14,19 +14,19 @@
     "db:studio": "prisma studio",
     "setup": "node scripts/setup.mjs",
     "test:browser": "playwright test",
-    "format": "prettier --write src tests scripts prisma/seed.ts *.ts *.json *.md",
+    "format": "prettier --write src tests scripts prisma/seed.ts *.ts *.mts *.mjs *.json *.md",
     "lint": "eslint src tests prisma scripts",
     "db:local": "node scripts/local-db.mjs",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
-    "import:smartsheet": "tsx scripts/import-smartsheet.ts"
+    "import:smartsheet": "tsx scripts/import-smartsheet.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "test:a11y": "node scripts/accessibility.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@fontsource/lato": "^5.2.0",
-    "@fontsource/open-sans": "^5.2.0",
     "@hookform/resolvers": "^5.9.1",
     "@prisma/client": "6.12.0",
     "@radix-ui/react-slot": "^1.4.0",
@@ -47,8 +47,6 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
-    "@electric-sql/pglite": "^0.5.8",
-    "@electric-sql/pglite-socket": "^0.2.11",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.0.0",
@@ -57,7 +55,8 @@
     "embedded-postgres": "^18.4.0-beta.17",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.0",
-    "pnpm": "^10.18.3",
+    "lighthouse": "^12.8.2",
+    "pnpm": "^10.34.6",
     "prettier": "^3.9.9",
     "prisma": "6.12.0",
     "tailwindcss": "^4.0.0",
@@ -65,5 +64,19 @@
     "typescript": "^5.7.0",
     "vitest": "^4.1.11"
   },
-  "packageManager": "pnpm@10.18.3"
+  "packageManager": "pnpm@10.34.6",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "prisma",
+      "esbuild",
+      "sharp",
+      "embedded-postgres",
+      "@embedded-postgres/windows-x64",
+      "@embedded-postgres/linux-x64",
+      "@embedded-postgres/darwin-arm64",
+      "@embedded-postgres/darwin-x64"
+    ]
+  }
 }

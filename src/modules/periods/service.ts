@@ -4,13 +4,14 @@ import { AppError, Forbidden } from "@/lib/errors";
 import { localDate, monthDates, monthKey } from "@/lib/dates";
 import * as repo from "./repo";
 import { periodSchema } from "./schema";
-const cachedList = unstable_cache(repo.allPeriods, ["periods"], {
+const cachedList = unstable_cache(repo.allPeriods, ["periods-v2"], {
   tags: ["periods"],
   revalidate: 60,
 });
 export async function list(actor: Actor) {
   if (!actor.isActive) throw new Forbidden();
-  return cachedList();
+  // Persistent cache hits are JSON; restore the Date values at the boundary.
+  return (await cachedList()).map(p => ({ ...p, month: new Date(p.month), opensAt: new Date(p.opensAt), dueAt: new Date(p.dueAt), createdAt: new Date(p.createdAt), updatedAt: new Date(p.updatedAt) }));
 }
 export async function getCurrent(actor: Actor) {
   if (!actor.isActive) throw new Forbidden();

@@ -25,6 +25,7 @@ export function QuadEditor({
   const [saveState, setSaveState] = useState("Saved");
   const [error, setError] = useState("");
   const [busy, startTransition] = useTransition();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const latest = useRef(initialAnswers),
     saved = useRef(initialAnswers),
     version = useRef(initialVersion),
@@ -76,7 +77,7 @@ export function QuadEditor({
             version.current = result.data.version;
             saved.current = snapshot;
             if (mounted.current) {
-              setSaveState("Saved");
+              setSaveState(latest.current.some(a => snapshot.find(s => s.promptId === a.promptId)?.body !== a.body) ? "Unsaved changes" : "Saved");
               setError("");
               if (submit) {
                 setStatus("SUBMITTED");
@@ -125,7 +126,14 @@ export function QuadEditor({
       });
     };
     document.addEventListener("click", navigate, true);
-    return () => document.removeEventListener("click", navigate, true);
+    const changePeriod = (event: Event) => {
+      if (!dirty() || !editing) return;
+      event.preventDefault();
+      const href = (event as CustomEvent<{ href: string }>).detail.href;
+      startTransition(async () => { if (await persist()) window.location.assign(href); });
+    };
+    window.addEventListener("cdme:navigate", changePeriod);
+    return () => { document.removeEventListener("click", navigate, true); window.removeEventListener("cdme:navigate", changePeriod); };
   }, [editing, persist]);
   useEffect(() => {
     if (!editing || submitting.current || !dirty()) return;
@@ -179,6 +187,7 @@ export function QuadEditor({
         answers={answers}
         mode={editing ? "edit" : "readonly"}
         onChange={change}
+        disabled={isSubmitting}
       />
       {editing ? (
         <footer className="editor-footer">
@@ -206,9 +215,11 @@ export function QuadEditor({
               disabled={busy}
               onClick={() => {
                 submitting.current = true;
+                setIsSubmitting(true);
                 startTransition(async () => {
                   await persist(true);
                   submitting.current = false;
+                  setIsSubmitting(false);
                 });
               }}
             >

@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { monthDates, monthKey } from "../src/lib/dates";
 const db = new PrismaClient();
 async function main() {
+  if (process.env.NODE_ENV === "production") throw new Error("Demo seeding is disabled in production. Use admin:create for the real administrator.");
   const admin = await db.user.upsert({
     where: { email: "morgan.hayes@osu.edu" },
     update: {},

@@ -9,6 +9,7 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
   return {
     get: (id: string) =>
       tx.reflection.findUnique({
+        relationLoadStrategy: "join",
         where: { id },
         include: {
           period: true,
@@ -86,6 +87,7 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
       }),
     history: (studentId: string, page: number, year?: number) =>
       tx.reflection.findMany({
+        relationLoadStrategy: "join",
         where: {
           studentId,
           ...(year

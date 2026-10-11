@@ -24,6 +24,7 @@ export const devUsers = () =>
   });
 export const listUsers = (page = 1) =>
   db.user.findMany({
+    relationLoadStrategy: "join",
     orderBy: { name: "asc" },
     skip: (page - 1) * 30,
     take: 31,

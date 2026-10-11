@@ -17,6 +17,11 @@ async function logout(page: Page) {
   await expect(page).toHaveURL(/\/sign-in/);
 }
 test.beforeAll(async () => {
+  const previous = await db.user.findUnique({ where: { email } });
+  if (previous) {
+    studentId = previous.id;
+    await cleanupFixtures();
+  }
   studentId = (
     await db.user.create({
       data: {
@@ -28,7 +33,7 @@ test.beforeAll(async () => {
     })
   ).id;
 });
-test.afterAll(async () => {
+async function cleanupFixtures() {
   if (studentId) {
     const ids = (
       await db.reflection.findMany({
@@ -88,7 +93,8 @@ test.afterAll(async () => {
     await db.prompt.delete({ where: { id: prompt.id } });
   }
   await db.$disconnect();
-});
+}
+test.afterAll(cleanupFixtures);
 test("admin assignment → student autosave/submit → private manager review → student feedback", async ({
   page,
 }) => {

@@ -1,96 +1,149 @@
-# CDME Mentorship · Quad Chart
+# CDME Mentorship
 
-A local-first Next.js App Router application for monthly student reflection, manager review, and program administration. Built with TypeScript, Tailwind CSS, Prisma, SQLite, and Zod. Fonts are bundled locally (Lato and Open Sans).
+Monthly student reflections, mentor conversations, and program administration. Built with Next.js 16 App Router, TypeScript, PostgreSQL/Prisma, Auth.js, Tailwind, Zod, and accessible reusable components.
 
-## Quick start
+## Run locally
 
-Requires Node.js 22.11+ and npm. From this project directory:
+Use Node 22.13+ and pnpm 10. The current workspace already has a configured `.env`, a seeded PostgreSQL database, and installed dependencies.
 
 ```powershell
-npm ci
-npm run setup
-npm run dev
+pnpm install
+pnpm db:local
 ```
 
-Open http://localhost:3000 and select a seeded profile. `setup` creates `.env` with a random session secret if it does not exist, creates the local database file, generates Prisma Client, applies committed migrations, and seeds demo data. It preserves existing records. Run `npm run db:seed` to restore missing seed records without overwriting existing work.
+Keep that terminal open. The bundled PostgreSQL server binds only to `127.0.0.1:5435` and stores data outside synced folders in `%LOCALAPPDATA%/CDME-Mentorship/postgres-v1` on Windows (or `~/.local/share/CDME-Mentorship/postgres-v1` elsewhere). In another terminal, set `DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5435/cdme"` in `.env`, then run:
 
-On Windows, stop the dev server before rerunning `setup` or generating Prisma Client; a running process can lock Prisma’s engine DLL.
+```powershell
+pnpm setup
+pnpm dev
+```
 
-Demo profiles: Morgan Hayes (admin); Jordan Ellis and Taylor Chen (managers); Alex Rivera, Sam Patel, Jamie Brooks, Casey Nguyen, and Riley Johnson (students). Jordan manages the first three students; Taylor manages the last two. All names and email addresses are fictional. Seed months are relative to the date you run the seed; examples include drafts, submitted charts, reviewed charts, and students who have not started.
+Open **http://localhost:3000**. `AUTH_DEV_LOGIN=true` enables the local profile picker only outside production. Demo profiles include Alex Rivera (student), Jordan Ellis and Taylor Chen (managers), and Morgan Hayes (admin). The repeatable seed creates eight students, two managers, one administrator, MELD, four questions, 24 review periods, approximately 100 reflections, and example comments. It preserves existing records.
+
+For Docker instead of the bundled server:
+
+```powershell
+docker compose up -d
+# Use the DATABASE_URL from .env.example (port 5432).
+pnpm setup
+pnpm dev
+```
+
+`setup` creates `.env` only if absent, generates Prisma Client, applies migrations, and seeds local examples. The `npm run` equivalents also work. On Windows PowerShell with restricted script execution, use `pnpm.cmd` / `npm.cmd`.
+
+## What the MVP includes
+
+- Student dashboard; dynamic two-column quad chart; 800 ms autosave; save/submit; edit after submission while open and unreviewed; read-only history with year filter and pagination.
+- Optimistic versions prevent stale tabs from overwriting newer saves. Link and period navigation flush pending changes. The browser warns before unloading unsaved work; failed saves display an error and retain the text in the open editor.
+- Mentor dashboard, period-filtered team table, student timelines, shared and private comments, one reply level, comment editing/deletion, reviewed/follow-up states, and reopening by the reviewer or an admin.
+- Admin users, soft deactivation, divisions/membership, mentor assignment history, period dates/overrides, dynamic prompt creation/reordering/deactivation, and historical backfill. Add a fifth question without changing code.
+- In-app notifications, unread count, email preferences, Resend mailer interface, protected scheduled-job endpoints, and a validated/idempotent Smartsheet CSV importer.
+- Source badges and the Stage 0 directory foundation. Directory sync stays off.
+
+## Rules and security
+
+All actions authenticate again, validate inputs, and call authorized services. Services read role and account status from the database. Pages never query Prisma directly. Repositories own database queries; related rows are loaded in batches rather than per-person loops.
+
+An active assignment begins on or before now and has no end date or an end date in the future. Former mentors immediately lose access to a student's entire history. Admins can view all reflections. Students never receive manager-only comment rows, including in rendered server payloads. Users cannot review their own reflections.
+
+PostgreSQL enforces unique student/period reflections, unique prompt answers, lowercase emails, valid period/assignment dates, no self-mentorship, and non-overlapping primary assignment intervals. Services serialize assignment and privilege changes. The last active administrator cannot be deactivated or demoted.
+
+Dates are stored in UTC and displayed/calculated in `America/New_York`, including daylight-saving transitions. An automatic period closes after its due date. A manual `OPEN` override allows late submissions without moving the due date; late submissions show a separate badge. Managers cannot reopen a closed period; an administrator must first extend/open it, or backfill directly.
+
+Title and prompt snapshots preserve submission history. Audit records accompany submissions, reopening, reviews, role/profile edits, assignment changes, period overrides, prompt edits, membership changes, and comments. Private comment bodies are not copied into notifications.
+
+## OSU Microsoft sign-in
+
+Create an Entra app registration for the OSU tenant with the web redirect URI:
+
+```text
+https://YOUR_HOST/api/auth/callback/microsoft-entra-id
+```
+
+Configure `AUTH_MICROSOFT_ENTRA_ID_ID`, `AUTH_MICROSOFT_ENTRA_ID_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_TENANT_ID`, `AUTH_SECRET`, and `APP_URL`. Auth.js requests `openid profile email offline_access User.Read`. Confirm tenant consent policy with OSU IT.
+
+Accounts are pre-provisioned by default. The verified `oid` claim is matched first, then email; the first login binds the stable object ID. Returning email changes preserve the account. Disallowed domains, inactive users, and conflicting identity bindings are rejected. `AUTO_PROVISION=true` may create a **student only**. App roles never come from directory profile data.
+
+Bootstrap your real production administrator from a trusted operator terminal:
+
+```powershell
+pnpm admin:create "Your Name" "your.name@osu.edu"
+```
+
+Do not seed fictional demo profiles in production. The dev credentials provider is absent when `NODE_ENV=production`, regardless of the flag. Entra end-to-end sign-in requires your tenant registration and credentials and cannot be verified by the local demo.
+
+References: [Auth.js Entra provider](https://github.com/nextauthjs/next-auth/blob/main/packages/core/src/providers/microsoft-entra-id.ts), [Auth.js configuration](https://authjs.dev/reference/nextjs).
+
+## Directory addendum: Stage 0
+
+`User.jobTitleSource`, `DivisionMember.source`, and `MentorAssignment.source` support `MANUAL`, `DIRECTORY`, and `IMPORT`. `User.entraOid` is unique and stable. The provider interface and `NoopDirectoryProvider` live in `src/modules/directory`; successful Microsoft sign-in schedules the no-op seam after the response. Tokens are not stored in the app database or client session.
+
+`DIRECTORY_SYNC_MODE=off` is the supported mode. Other values remain off and are reported as unsupported in admin Settings. No Graph discovery data is collected, no relationships are guessed, and no role can be elevated by sync. The addendum's probe, delegated sync, review queue, mappings, and app-only scheduled sync are intentionally later stages: they require the OSU discovery decision gate and program-owner approval described in the supplied plan.
 
 ## Configuration
 
-Copy `.env.example` if setting up manually. Never commit `.env` or the SQLite database.
+See `.env.example` for every supported setting.
 
-| Variable         | Purpose                                                         |
-| ---------------- | --------------------------------------------------------------- |
-| `DATABASE_URL`   | `file:./dev.db`, relative to `prisma/schema.prisma`             |
-| `AUTH_PROVIDER`  | `dev` enables the development provider only outside production  |
-| `SESSION_SECRET` | At least 32 random characters; signs eight-hour session cookies |
-| `APP_TIME_ZONE`  | Month boundaries, defaults to `America/New_York`                |
+| Variable                                                    | Purpose                                                     |
+| ----------------------------------------------------------- | ----------------------------------------------------------- |
+| `DATABASE_URL`                                              | PostgreSQL connection string                                |
+| `AUTH_SECRET`                                               | Long random Auth.js signing/encryption secret               |
+| `AUTH_DEV_LOGIN`                                            | Local demo profiles; never enabled in production            |
+| `AUTH_TRUST_HOST`                                           | Set only when the host/proxy is controlled and trusted      |
+| `AUTH_MICROSOFT_ENTRA_ID_ID`, `..._SECRET`, `..._TENANT_ID` | OSU app registration                                        |
+| `ALLOWED_EMAIL_DOMAIN`                                      | Exact allowed domain; default `osu.edu`                     |
+| `AUTO_PROVISION`                                            | Default false; verified first login may create a student    |
+| `CRON_SECRET`                                               | Separate long random bearer secret                          |
+| `EMAIL_FROM`, `RESEND_API_KEY`                              | Verified sender and delivery key; omitted in the local demo |
+| `APP_URL`                                                   | Public absolute application URL used in notifications       |
+| `DEFAULT_DUE_DAY_OFFSET`                                    | Days relative to month-end; default 0                       |
+| `ALL_PROMPTS_REQUIRED`                                      | Default false; at least one nonempty response is required   |
+| `DIRECTORY_SYNC_MODE`                                       | Supported value `off`                                       |
 
-Change **`LEARNED_REQUIRED` in `src/lib/config.ts`** to require the fourth answer. The first three answers always require non-whitespace content when submitting. Each answer is limited to 10,000 characters.
+`AUTO_ACCEPT_SUGGESTIONS`, `GRAPH_SYNC_TIMEOUT_MS`, and `STORE_DIRECTORY_RAW_PAYLOAD` are documented reserved configuration for future directory stages, with safe defaults; they do not activate sync.
 
-## Structure
+## Automation and email
 
-```text
-prisma/                 Schema, committed migrations, repeatable seed
-src/app/
-  login/                Development profile picker
-  student/              Monthly editor and personal history
-  manager/              Dashboard and student history/timeline
-  submissions/[id]/     Authorized read-only detail and feedback
-  admin/                User and assignment management
-  api/                  Auth, submissions, manager actions, users
-src/components/         AppHeader, QuadBox, MonthSelect, StatusBadge, forms
-src/lib/
-  auth/                 AuthProvider interface and signed dev sessions
-  policy.ts             Role, ownership, and assignment policies
-  submissions.ts        Authorized submission/review services
-  users.ts              Admin user-management service
-  validation.ts         Shared Zod validation and field metadata
-tests/                  Policy, session, validation, database, browser tests
-scripts/                Setup and live HTTP smoke checks
+The host's scheduler calls these endpoints with `Authorization: Bearer YOUR_CRON_SECRET`:
+
+- `GET /api/cron/open-period`: creates the current Eastern-time month and period-open notifications idempotently. Schedule daily after Eastern midnight; repeat calls are safe.
+- `GET /api/cron/reminders`: creates reminders three days before, on the due date, and one day after for students without submissions; also retries pending email delivery. Schedule daily. An explicitly closed period is not reminded. Automatically expired periods get a message to contact an administrator.
+
+Date calculation belongs to the app, so the host scheduler's timezone does not affect month selection. Database deduplication prevents repeat in-app reminders; the email provider receives a stable idempotency key. Submission, review, and shared-comment emails are queued after the response. No external email is sent when mail credentials are absent. Never enable email delivery against demo identities.
+
+## Smartsheet import
+
+Export a UTF-8 CSV. Column mapping is the `columnMap` object in `scripts/import-smartsheet.ts`; adjust it to your export. Defaults: `Email`, `Name`, `Month` (`YYYY-MM`), `Job Title`, optional `Submitted At` (ISO timestamp), and the four question labels. Validation checks every row before any writes and rejects duplicate email/month pairs in the input.
+
+```powershell
+pnpm import:smartsheet "C:/path/to/quad-charts.csv"
+pnpm import:smartsheet "C:/path/to/quad-charts.csv" --apply
 ```
 
-## Workflow and access
-
-- Students edit their own current or past months, back to January 2000. The dropdown omits locked months. History provides read-only charts and a month picker to reopen any month’s page.
-- Drafts save after 700 ms without changes. Requests are serialized to preserve typing order. Unsaved text is also recovered from browser local storage, scoped by user and month; successful saves remove that local copy. Month switching waits for pending edits to save, and leaving with unsaved work triggers the browser’s navigation warning.
-- Submission validates answers, requires confirmation, and locks the month. A database unique constraint on `(studentId, month)` prevents duplicates. Conditional updates prevent autosave from overwriting submitted content.
-- Managers see only assigned students, including in-progress drafts. Feedback and review actions require a submitted or reviewed chart. Reopening retains comments and the last submission timestamp; resubmitting updates that timestamp. A timeline compares the last three or six available monthly charts.
-- Admins manage users and assignments, without access to student reflections. Managers must have the `MANAGER` role. Reassign students before changing a manager’s role. Users with chart/comment history retain their existing role; the last admin cannot be demoted. This minimal release has no deletion UI.
-- Pages and API handlers check sessions on the server. Record access checks enforce ownership/assignment; writes validate with Zod and enforce same-origin requests. Role and manager assignments are read from the database each request.
-
-## Auth replacement and deployment
-
-Pages depend only on `getUser`, `requireUser`, and `apiUser` from `src/lib/auth`. Implement the `AuthProvider` interface for Microsoft Entra ID, map its verified identity to a local `User`, select that provider in this module, and replace the login/callback route. Continue to resolve roles and assignments from the database. Page code does not need to change.
-
-**The development profile picker is deliberately unavailable under `NODE_ENV=production`.** `npm run build` validates the production bundle; `npm start` serves a login-disabled build until a real provider is configured. Use `npm run dev` for the functional local demo. No external authentication, notifications, or email delivery is configured.
-
-The schema uses portable scalar types, enums, foreign keys, and a `YYYY-MM` month key. To move to Postgres, change the datasource provider to `postgresql`, set the connection URL, create a new Postgres migration baseline (SQLite SQL migrations cannot be reused), migrate data, and rerun the tests against Postgres. Do not run migrations for a different provider against existing data.
+The first command validates only. Apply creates missing student accounts and periods, writes imported snapshots, and skips existing reflections without overwriting them. Repeating an import creates no duplicate reflections. Existing titles and roles are preserved; newly imported titles are marked `IMPORT`.
 
 ## Verification
 
 ```powershell
-npm test                 # Isolated temporary SQLite DB; leaves demo data intact
-npm run typecheck
-npm run build
-npm run test:smoke       # Requires npm run dev in another terminal
-npx playwright install chromium
-npm run test:browser     # Requires the seeded dev server on port 3000
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:browser
+pnpm test:a11y
 ```
 
-The browser test covers autosave/reload, confirmation, locking, assignment denial, comments, review, reopening, admin creation, and mobile overflow. It creates a temporary January 2001 chart for Riley Johnson and a `browser-test@example.edu` user, then removes those test records. Reserve these identifiers for tests. Screenshots and failure traces go to ignored `test-results/`.
+Vitest creates a separate native PostgreSQL cluster on port 5434 under an isolated `cdme-tests/test-postgres-*` directory in the system temporary folder, applies the actual migrations, and removes that fixture when done. It never uses the application database. Run as a normal user, not root; the runtime does not create operating-system users.
 
-The layout follows the written mockup specification; no reference image was included. Initials stand in for photos until an HTTPS photo URL is provided. The fourth answer is optional by default. Admin roles have no implicit reflection access. Multiple editors in separate browser tabs use last-save-wins for drafts; submitted charts remain locked server-side. This release retains one current chart per month, not a revision-by-revision audit trail.
+Playwright requires the seeded development app on port 3000. It creates and removes its own `browser.workflow@osu.edu` fixture and fifth prompt. It covers admin assignment, student autosave/reload/submission/editing, manager review/private feedback, student privacy, dynamic prompts, mobile overflow, and automated WCAG checks. Screenshots and traces go to ignored `reports/` and `test-results/` directories. The separate `test:a11y` command signs into the reflection editor and writes Lighthouse accessibility HTML/JSON reports there; it requires a score of at least 90. Cold development compilation can take longer in a synced Windows workspace.
 
-## Next steps
+## Deploy
 
-1. Integrate OSU Entra ID and add institutional account lifecycle handling.
-2. Add goal and check-in models with their own services, reusing the existing auth and assignment policies.
-3. Introduce an audit/revision table and optimistic draft version checks if concurrent editing is needed.
-4. Add reminders through a background job adapter, plus analytics and exports with explicit access policies.
-5. Move to Postgres and add deployment-specific backups and operational configuration.
+Use any Node host plus PostgreSQL. Set real environment variables, run `prisma generate`, apply `prisma migrate deploy`, run `pnpm build`, and serve `pnpm start`. Run `admin:create` for the initial real administrator. Configure HTTPS, the Entra redirect URI, mail sender verification, the scheduler, database backups, and secret rotation in your host. A multi-instance host should share `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` across instances. The local PostgreSQL launcher is for development only.
 
-Framework references: [Next.js App Router](https://nextjs.org/docs/app) and [Prisma SQLite connector](https://docs.prisma.io/docs/orm/core-concepts/supported-databases/sqlite).
+## Existing project preservation
+
+The pre-rebuild source, uncommitted editor changes, scripts, tests, SQLite database, configuration, and README were preserved under `.legacy/pre-plan` before the rebuild. This private folder is git-ignored. The new PostgreSQL schema has a separate migration baseline; SQLite migrations must not be applied to it. Historical production data should be imported from a reviewed export instead of treating the fictional demo seed as a migration.
+
+Future goals, meeting notes, action items, file uploads, rich text, analytics, and PDF exports remain outside this MVP, as specified in the plan.

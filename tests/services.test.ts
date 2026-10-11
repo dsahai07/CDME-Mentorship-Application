@@ -1,7 +1,10 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import EmbeddedPostgres from "embedded-postgres";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
 import { readFileSync } from "node:fs";
 import { db } from "../src/lib/db";
 import * as reflections from "../src/modules/reflections";
@@ -14,17 +17,25 @@ import * as divisions from "../src/modules/divisions";
 import * as notifications from "../src/modules/notifications";
 import { monthDates, monthKey, localInput } from "../src/lib/dates";
 import type { User, ReviewPeriod, Prompt } from "@prisma/client";
-vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+const queryMetrics = vi.hoisted(() => ({ count: 0 }));
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => Promise<unknown>) => async () =>
+    JSON.parse(JSON.stringify(await fn())),
+}));
 vi.mock("../src/lib/db", async () => {
   const { PrismaClient } = await import("@prisma/client");
-  return {
-    db: new PrismaClient({
-      datasourceUrl:
-        "postgresql://postgres:postgres@127.0.0.1:5434/test?connection_limit=1",
-    }),
-  };
+  const client = new PrismaClient({
+    log: [{ level: "query", emit: "event" }],
+    datasourceUrl:
+      "postgresql://postgres:postgres@127.0.0.1:5434/test?connection_limit=1",
+  });
+  client.$on("query", () => {
+    queryMetrics.count++;
+  });
+  return { db: client };
 });
 let database: EmbeddedPostgres,
+  databaseDir: string,
   student: User,
   manager: User,
   otherManager: User,
@@ -35,9 +46,9 @@ let database: EmbeddedPostgres,
 beforeAll(async () => {
   process.env.DATABASE_URL =
     "postgresql://postgres:postgres@127.0.0.1:5434/test?connection_limit=1";
-  const base = resolve(".local");
+  const base = resolve(tmpdir(), "cdme-tests");
   await mkdir(base, { recursive: true });
-  const databaseDir = await mkdtemp(resolve(base, "test-postgres-"));
+  databaseDir = await mkdtemp(resolve(base, "test-postgres-"));
   if (!databaseDir.startsWith(base + sep))
     throw new Error("Unsafe test database path");
   database = new EmbeddedPostgres({
@@ -45,7 +56,7 @@ beforeAll(async () => {
     user: "postgres",
     password: "postgres",
     port: 5434,
-    persistent: false,
+    persistent: true,
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
     postgresFlags: ["-c", "listen_addresses=127.0.0.1"],
     onLog: () => {},
@@ -100,6 +111,14 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.$disconnect();
   await database?.stop();
+  const base = resolve(tmpdir(), "cdme-tests");
+  if (databaseDir && databaseDir.startsWith(base + sep))
+    await rm(databaseDir, {
+      recursive: true,
+      force: true,
+      maxRetries: 20,
+      retryDelay: 250,
+    });
 });
 describe.sequential("authorized services with real PostgreSQL", () => {
   it("creates a single draft lazily and returns it consistently", async () => {
@@ -458,4 +477,154 @@ describe.sequential("authorized services with real PostgreSQL", () => {
       reflections.listForStudent(otherManager, student.id),
     ).rejects.toThrow();
   });
+  it("lets admins backfill a closed period without granting students historical edit access", async () => {
+    const past = await db.reviewPeriod.create({
+      data: { ...monthDates("2000-01"), statusOverride: "CLOSED" },
+    });
+    await expect(
+      reflections.createBackfill(manager, student.id, past.id),
+    ).rejects.toThrow();
+    const created = await reflections.createBackfill(
+      admin,
+      student.id,
+      past.id,
+    );
+    const row = await reflections.get(admin, created.id);
+    await reflections.submit(admin, {
+      reflectionId: row.id,
+      version: row.version,
+      answers: [
+        {
+          promptId: prompt.id,
+          body: "An administrator entered this historical reflection.",
+        },
+      ],
+    });
+    const saved = await reflections.get(student, row.id);
+    expect(saved.status).toBe("SUBMITTED");
+    await expect(
+      reflections.saveDraft(student, {
+        reflectionId: row.id,
+        version: saved.version,
+        answers: [],
+      }),
+    ).rejects.toThrow();
+  });
+  it("keeps team and history lists bounded with 50 students across 24 months", async () => {
+    await db.user.createMany({
+      data: Array.from({ length: 50 }, (_, i) => ({
+        name: `Load sample ${i}`,
+        email: `load-${i}@osu.edu`,
+        role: "STUDENT" as const,
+      })),
+    });
+    const people = await db.user.findMany({
+      where: { email: { startsWith: "load-" } },
+    });
+    await db.mentorAssignment.createMany({
+      data: people.map((p) => ({ studentId: p.id, managerId: manager.id })),
+    });
+    const months: ReviewPeriod[] = [];
+    const [year, month] = monthKey().split("-").map(Number);
+    for (let offset = 0; offset < 24; offset++) {
+      const dates = monthDates(
+        new Date(Date.UTC(year, month - 1 - offset, 15))
+          .toISOString()
+          .slice(0, 7),
+      );
+      months.push(
+        await db.reviewPeriod.upsert({
+          where: { month: dates.month },
+          update: {},
+          create: dates,
+        }),
+      );
+    }
+    await db.reflection.createMany({
+      data: people.flatMap((p) =>
+        months.map((m) => ({
+          studentId: p.id,
+          periodId: m.id,
+          status: "SUBMITTED" as const,
+          submittedAt: m.dueAt,
+        })),
+      ),
+    });
+    const rows = await db.reflection.findMany({
+      where: { studentId: { in: people.map((p) => p.id) } },
+      select: { id: true },
+    });
+    const active = await db.prompt.findMany({
+      where: { isActive: true },
+      take: 4,
+    });
+    await db.reflectionAnswer.createMany({
+      data: rows.flatMap((r) =>
+        active.map((p) => ({
+          reflectionId: r.id,
+          promptId: p.id,
+          promptLabelSnapshot: p.label,
+          body: "Representative engineering reflection. ".repeat(20),
+        })),
+      ),
+    });
+    queryMetrics.count = 0;
+    const started = performance.now();
+    const team = await mentorship.listMentees(manager, months[0].id);
+    const teamMs = performance.now() - started;
+    expect(queryMetrics.count).toBe(1);
+    queryMetrics.count = 0;
+    const historyStart = performance.now();
+    const history = await reflections.listMine(people[0]);
+    const historyMs = performance.now() - historyStart;
+    expect(queryMetrics.count).toBe(1);
+    expect(team).toHaveLength(31);
+    expect(history).toHaveLength(13);
+    expect(history[0].answers).toHaveLength(4);
+    console.log(
+      `50 × 24 PostgreSQL fixture: team query ${teamMs.toFixed(0)} ms; history query ${historyMs.toFixed(0)} ms. Lists include one extra row for pagination.`,
+    );
+  });
+  it("validates CSV imports before writing and preserves existing records on repeat imports", async () => {
+    // A CLI subprocess receives only the isolated test database connection.
+    const file = resolve(databaseDir, "import-fixture.csv");
+    const header = "Email,Name,Month,Job Title,What I worked on\n";
+    const row =
+      "import.test@osu.edu,Import Student,1999-01,Research Assistant,A historical experiment\n";
+    await writeFile(file, header + row);
+    const run = (...args: string[]) =>
+      promisify(execFile)(
+        process.execPath,
+        ["--import", "tsx", "scripts/import-smartsheet.ts", file, ...args],
+        {
+          env: {
+            ...process.env,
+            DATABASE_URL:
+              "postgresql://postgres:postgres@127.0.0.1:5434/test?connection_limit=1",
+          },
+        },
+      );
+    expect((await run()).stdout).toContain("Validated 1 rows");
+    expect(
+      await db.user.findUnique({ where: { email: "import.test@osu.edu" } }),
+    ).toBeNull();
+    expect((await run("--apply")).stdout).toContain("Imported 1");
+    expect((await run("--apply")).stdout).toContain("Imported 0; skipped 1");
+    const imported = await db.user.findUniqueOrThrow({
+      where: { email: "import.test@osu.edu" },
+      include: { reflections: { include: { answers: true } } },
+    });
+    expect(imported.jobTitleSource).toBe("IMPORT");
+    expect(imported.reflections).toHaveLength(1);
+    expect(
+      imported.reflections[0].answers.some(
+        (a) => a.body === "A historical experiment",
+      ),
+    ).toBe(true);
+    await writeFile(file, header + row + row);
+    await expect(run("--apply")).rejects.toThrow("Duplicate email/month");
+    expect(
+      await db.reflection.count({ where: { studentId: imported.id } }),
+    ).toBe(1);
+  }, 90000);
 });
