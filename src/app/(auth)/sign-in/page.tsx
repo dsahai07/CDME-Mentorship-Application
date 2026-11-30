@@ -12,13 +12,22 @@ import {
 } from "@/lib/auth";
 import { devUsers } from "@/modules/users";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 export default async function SignIn({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  if (await getCurrentUser()) redirect("/dashboard");
-  const profiles = devAuthEnabled() ? await devUsers() : [];
+  let user = null;
+  let profiles: Awaited<ReturnType<typeof devUsers>> = [];
+  let databaseUnavailable = false;
+  try {
+    user = await getCurrentUser();
+    if (devAuthEnabled()) profiles = await devUsers();
+  } catch {
+    databaseUnavailable = true;
+  }
+  if (user && !databaseUnavailable) redirect("/dashboard");
   const { error } = await searchParams;
   return (
     <main className="login-shell">
@@ -60,6 +69,23 @@ export default async function SignIn({
           <p className="eyebrow">WELCOME TO YOUR WORKSPACE</p>
           <h2>Make room for growth.</h2>
           <p className="muted">Sign in to your CDME mentorship account.</p>
+          <div className="dev-login">
+            <p className="small muted">
+              Presenting PRISM? Open the meeting demo with quad charts, SMART
+              goals, and performance evaluations. No database or sign-in
+              required.
+            </p>
+            <Link className="button secondary full" href="/">
+              Open PRISM meeting demo <ArrowRight size={16} />
+            </Link>
+          </div>
+          {databaseUnavailable && (
+            <p role="alert" className="notice error">
+              The account database is unavailable. For the meeting, use the
+              PRISM demo above. To use the connected workspace locally, run npm
+              run db:local in another terminal, then refresh this page.
+            </p>
+          )}
           {error && (
             <p role="alert" className="notice error">
               Sign-in was not completed. Use your approved OSU account, or

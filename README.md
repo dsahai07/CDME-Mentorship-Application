@@ -1,10 +1,40 @@
-# CDME Mentorship
+# CDME PRISM
+
+## Meeting demo: start here
+
+The default home page is a simple PRISM MVP covering **quad charts, SMART goal setting, and performance evaluations**. It runs without PostgreSQL, environment variables, or OSU credentials.
+
+```powershell
+npm.cmd run demo
+```
+
+Open **http://localhost:3000**. Keep the terminal open. If the terminal says another development server is already running, use its existing URL instead of starting another copy. On a fresh checkout, install dependencies first with `pnpm.cmd install --frozen-lockfile`.
+
+The previous startup failure was a database connection error on the sign-in page (`127.0.0.1:5435`). The meeting demo now lives outside the authenticated layout. The original sign-in page also offers the demo and an actionable message when its database is offline.
+
+### A five-minute meeting walkthrough
+
+1. **Overview:** introduce PRISM's three core workflows. Alex Rivera and Sam Patel are fictional student profiles.
+2. **Quad charts:** update objectives, accomplishments, next steps, and challenges. Submit the chart. Switch **View as** to **Staff / mentor**, add feedback, and mark it reviewed.
+3. **Goal setting:** create a SMART goal with a measurable outcome, attainable plan, relevance, and target date. Update its progress and notes. Staff and students share this view.
+4. **Performance evaluations:** in the student view, score all four criteria from 1–5 and submit the self-assessment before the meeting. Switch to **Staff / mentor**, enter manager scores, and compare both sets side by side during the meeting. Add strengths, improvement areas, and agreed next steps, then publish the review. Published reviews preserve both sets of scores, project accomplishments, and goal progress. Changing a student score requires resubmission and keeps previously published reviews intact.
+5. Refresh to demonstrate persistence. **Export demo data** downloads a JSON copy. **Reset demo** restores the examples after confirmation.
+
+Quad charts are organized by student and month. Goals carry across months; published evaluations form a history. Changes are stored in this browser's local storage and are not shared across computers. Use fictional information only: the role selector simulates perspectives and is not authentication. OSU SSO, shared goal/evaluation storage, and hosting at `cdme.osu.edu` require a later integration with university IT. The existing authenticated application is still available at `/sign-in` with its setup below.
+
+```powershell
+npm.cmd run test:demo
+```
+
+This starts or reuses the local app and tests the three workflows, reload persistence, profile isolation, export/reset, mobile layout, accessibility, and storage failure recovery. Install the test browser once if needed: `pnpm.cmd exec playwright install chromium`.
+
+## Connected mentorship application
 
 Monthly student reflections, mentor conversations, and program administration. Built with Next.js 16 App Router, TypeScript, PostgreSQL/Prisma, Auth.js, Tailwind, Zod, and accessible reusable components.
 
 ## Run locally
 
-Use Node 22.13+ and pnpm 10. The current workspace already has a configured `.env`, a seeded PostgreSQL database, and installed dependencies.
+Use Node 22.13+ and pnpm 10 for the database-backed application. Unlike the meeting demo, this requires a running PostgreSQL server and a configured `.env`.
 
 ```powershell
 pnpm install
@@ -146,4 +176,4 @@ Use any Node host plus PostgreSQL. Set real environment variables, run `prisma g
 
 The pre-rebuild source, uncommitted editor changes, scripts, tests, SQLite database, configuration, and README were preserved under `.legacy/pre-plan` before the rebuild. This private folder is git-ignored. The new PostgreSQL schema has a separate migration baseline; SQLite migrations must not be applied to it. Historical production data should be imported from a reviewed export instead of treating the fictional demo seed as a migration.
 
-Future goals, meeting notes, action items, file uploads, rich text, analytics, and PDF exports remain outside this MVP, as specified in the plan.
+The meeting demo adds goal setting and performance evaluations in browser storage. Connecting those workflows to the authenticated database application is a future integration. Meeting notes, action items, file uploads, rich text, analytics, and PDF exports remain outside this MVP.
