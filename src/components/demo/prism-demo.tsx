@@ -4,24 +4,32 @@ import { useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  CalendarPlus,
   Check,
+  CheckCircle2,
   ClipboardCheck,
   Download,
   GraduationCap,
   LayoutDashboard,
+  Lock,
   PanelsTopLeft,
   Plus,
   RotateCcw,
   Target,
+  Video,
 } from "lucide-react";
 import {
   blankEvaluation,
   blankQuad,
   blankSelfAssessment,
+  coreCompetencies,
   criteria,
   currentPeriod,
+  getYearEvaluationState,
   monthLabel,
+  normalizeRatings,
   quadFields,
+  ratingLevels,
   type Goal,
   type Student,
 } from "./data";
@@ -33,7 +41,13 @@ import {
   updateStudent,
 } from "./store";
 import "./prism.css";
-import { academicYear, yearLabel } from "@/lib/academic-year";
+import {
+  academicYear,
+  parseSchoolYear,
+  schoolYearKey,
+  yearLabel,
+  yearOptions,
+} from "@/lib/academic-year";
 import {
   HistoricalData,
   ManagementOverview,
@@ -43,6 +57,15 @@ import {
   ProgressHistory,
 } from "./history";
 import { ProgressNote } from "./progress-note";
+import { GoalTimelineChart, WorkflowStepper } from "./stepper";
+import {
+  CompetencyInfoButton,
+  SingleCriterionRating,
+} from "./competency-info";
+import {
+  ManagerOverviewDashboard,
+  StudentOverviewDashboard,
+} from "./overview-dashboards";
 
 type View = "overview" | "quads" | "goals" | "evaluations" | "history";
 type Role = "student" | "staff" | "management" | "researcher";
@@ -75,6 +98,17 @@ export function PrismDemo() {
   const currentQuad = student.quads[period] ?? blankQuad();
   const navigate = (next: View) => {
     setView(next);
+    setNotice("");
+  };
+  const switchRole = (nextRole: Role) => {
+    setRole(nextRole);
+    if (nextRole === "researcher") setView("history");
+    else if (
+      nextRole === "management" ||
+      role === "researcher" ||
+      role === "management"
+    )
+      setView("overview");
     setNotice("");
   };
   function exportDemo() {
@@ -149,7 +183,22 @@ export function PrismDemo() {
       <div className="prism-body">
         <header className="prism-topbar">
           <span>Center for Design and Manufacturing Excellence</span>
-          <span className="prism-demo-pill">MEETING DEMO</span>
+          <div className="prism-topbar-controls">
+            <label className="prism-topbar-role">
+              <span>View as</span>
+              <select
+                aria-label="View as"
+                value={role}
+                onChange={(e) => switchRole(e.target.value as Role)}
+              >
+                <option value="student">CDME Student</option>
+                <option value="staff">Student Manager</option>
+                <option value="management">Management Admin</option>
+                <option value="researcher">Researcher</option>
+              </select>
+            </label>
+            <span className="prism-demo-pill">MEETING DEMO</span>
+          </div>
         </header>
         <div
           className="prism-demo-notice"
@@ -157,55 +206,34 @@ export function PrismDemo() {
           aria-label="Demo information"
         >
           <span>
-            <strong>Demo workspace</strong> · Fictional profiles. Changes stay
-            in this browser. Role switching previews the experience.
+            <strong>Demo workspace</strong> · Sample cohorts across Additive
+            Manufacturing, MELD, Cybersecurity, and M4. Changes stay in this
+            browser.
           </span>
           <a href="/sign-in">
             OSU sign-in setup <ArrowRight size={13} />
           </a>
         </div>
         <main id="prism-main" className="prism-main">
-          <div className="prism-context">
-            <label>
-              View as
-              <select
-                value={role}
-                onChange={(e) => {
-                  setRole(e.target.value as Role);
-                  if (e.target.value === "researcher") setView("history");
-                  else if (
-                    e.target.value === "management" ||
-                    role === "researcher" ||
-                    role === "management"
-                  )
-                    setView("overview");
-                  setNotice("");
-                }}
-              >
-                <option value="student">Student</option>
-                <option value="staff">Student Manager (Staff / mentor)</option>
-                <option value="management">Management Admin</option>
-                <option value="researcher">Researcher</option>
-              </select>
-            </label>
-            {role !== "researcher" && role !== "management" && (
-              <>
-                <label>
-                  Student profile
-                  <select
-                    value={student.id}
-                    onChange={(e) => {
-                      setStudentId(e.target.value);
-                      setNotice("");
-                    }}
-                  >
-                    {snapshot.data.students.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+          {role !== "researcher" && role !== "management" && (
+            <div className="prism-context">
+              <label>
+                Student profile
+                <select
+                  value={student.id}
+                  onChange={(e) => {
+                    setStudentId(e.target.value);
+                    setNotice("");
+                  }}
+                >
+                  {snapshot.data.students.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.division})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {view !== "evaluations" && (
                 <label>
                   Review month
                   <input
@@ -222,13 +250,13 @@ export function PrismDemo() {
                     }}
                   />
                 </label>
-              </>
-            )}
-            <span className="prism-save">
-              <Check size={14} />
-              {snapshot.saved}
-            </span>
-          </div>
+              )}
+              <span className="prism-save">
+                <Check size={14} />
+                {snapshot.saved}
+              </span>
+            </div>
+          )}
           {snapshot.warning && (
             <p role="alert" className="prism-warning">
               {snapshot.warning}
@@ -238,7 +266,33 @@ export function PrismDemo() {
             {notice}
           </div>
           {role === "management" && view === "overview" && (
-            <ManagementOverview students={snapshot.data.students} />
+            <ManagementOverview
+              students={snapshot.data.students}
+              onAddAdminNote={(targetStudentId, targetMonth, noteText) => {
+                updateStudent(targetStudentId, (s) => {
+                  const q = s.quads[targetMonth];
+                  if (!q) return s;
+                  return {
+                    ...s,
+                    quads: {
+                      ...s.quads,
+                      [targetMonth]: {
+                        ...q,
+                        adminNotes: [
+                          ...(q.adminNotes ?? []),
+                          {
+                            author: "Management Admin",
+                            at: new Date().toISOString(),
+                            text: noteText,
+                          },
+                        ],
+                      },
+                    },
+                  };
+                });
+                setNotice("Admin intervention note saved.");
+              }}
+            />
           )}
           {role === "researcher" && (
             <ResearchDemo students={snapshot.data.students} />
@@ -249,155 +303,25 @@ export function PrismDemo() {
               selectedStudent={role === "student" ? student.id : undefined}
             />
           )}
-          {view === "overview" &&
-            role !== "researcher" &&
-            role !== "management" && (
-              <>
-                <div className="prism-heading">
-                  <div>
-                    <p className="eyebrow">A CLEARER PATH FORWARD</p>
-                    <h1>
-                      {role === "student"
-                        ? `Welcome back, ${student.name.split(" ")[0]}.`
-                        : `${student.name.split(" ")[0]}'s development at a glance.`}
-                    </h1>
-                    <p>Reflect on the work. Set a direction. Keep growing.</p>
-                  </div>
-                  <span className="prism-month">{monthLabel(period)}</span>
-                </div>
-                <section className="prism-hero">
-                  <div>
-                    <span className="prism-hero-kicker">
-                      YOUR NEXT CHECK-IN STARTS HERE
-                    </span>
-                    <h2>
-                      Make your progress
-                      <br />
-                      part of the conversation.
-                    </h2>
-                    <p>
-                      Capture project highlights, connect them to your goals,
-                      and get feedback that helps you take the next step.
-                    </p>
-                    <button
-                      className="button"
-                      onClick={() => navigate("quads")}
-                    >
-                      Open quad chart <ArrowRight size={16} />
-                    </button>
-                  </div>
-                  <div className="prism-hero-art" aria-hidden="true">
-                    <div>
-                      <PanelsTopLeft />
-                      <span>REFLECT</span>
-                    </div>
-                    <div>
-                      <Target />
-                      <span>FOCUS</span>
-                    </div>
-                    <div>
-                      <ClipboardCheck />
-                      <span>GROW</span>
-                    </div>
-                    <div className="prism-art-word">
-                      A little
-                      <br />
-                      better,
-                      <br />
-                      <b>together.</b>
-                    </div>
-                  </div>
-                </section>
-                <section
-                  className="prism-feature-grid"
-                  aria-label="Core workflows"
-                >
-                  <button
-                    className="prism-feature"
-                    onClick={() => navigate("quads")}
-                  >
-                    <span className="prism-feature-icon blue">
-                      <PanelsTopLeft />
-                    </span>
-                    <span className="prism-feature-number">01</span>
-                    <h2>Quad charts</h2>
-                    <p>
-                      One page. Four perspectives.
-                      <br />
-                      Keep your project moving forward.
-                    </p>
-                    <span className="prism-feature-bottom">
-                      <span className="prism-badge">{currentQuad.status}</span>
-                      <ArrowRight size={18} />
-                    </span>
-                  </button>
-                  <button
-                    className="prism-feature"
-                    onClick={() => navigate("goals")}
-                  >
-                    <span className="prism-feature-icon amber">
-                      <Target />
-                    </span>
-                    <span className="prism-feature-number">02</span>
-                    <h2>Goal setting</h2>
-                    <p>
-                      Turn your priorities into SMART goals
-                      <br />
-                      with measurable outcomes.
-                    </p>
-                    <span className="prism-feature-bottom">
-                      <span>
-                        {student.goals.filter((g) => g.progress === 100).length}{" "}
-                        of {student.goals.length} goals complete
-                      </span>
-                      <ArrowRight size={18} />
-                    </span>
-                  </button>
-                  <button
-                    className="prism-feature"
-                    onClick={() => navigate("evaluations")}
-                  >
-                    <span className="prism-feature-icon green">
-                      <ClipboardCheck />
-                    </span>
-                    <span className="prism-feature-number">03</span>
-                    <h2>Performance evaluations</h2>
-                    <p>
-                      Score your progress before your meeting.
-                      <br />
-                      Compare with your manager.
-                    </p>
-                    <span className="prism-feature-bottom">
-                      <span>
-                        {student.evaluations.length} published{" "}
-                        {student.evaluations.length === 1
-                          ? "evaluation"
-                          : "evaluations"}
-                      </span>
-                      <ArrowRight size={18} />
-                    </span>
-                  </button>
-                </section>
-                <section className="prism-profile-card">
-                  <span className="prism-avatar">
-                    {student.name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")}
-                  </span>
-                  <div>
-                    <h3>{student.name}</h3>
-                    <p>
-                      {student.title} · {student.division}
-                    </p>
-                  </div>
-                  <div className="prism-mentor">
-                    <small>YOUR MENTOR</small>
-                    <strong>{student.mentor}</strong>
-                  </div>
-                </section>
-              </>
-            )}
+          {view === "overview" && role === "student" && (
+            <StudentOverviewDashboard
+              student={student}
+              period={period}
+              currentQuad={currentQuad}
+              navigate={navigate}
+            />
+          )}
+          {view === "overview" && role === "staff" && (
+            <ManagerOverviewDashboard
+              students={snapshot.data.students}
+              activeStudentId={student.id}
+              period={period}
+              onSelectStudent={(id, targetView) => {
+                setStudentId(id);
+                if (targetView) navigate(targetView);
+              }}
+            />
+          )}
           {view === "quads" && (role === "student" || role === "staff") && (
             <QuadEditor
               key={`${student.id}-${period}-${role}`}
@@ -418,9 +342,8 @@ export function PrismDemo() {
           {view === "evaluations" &&
             (role === "student" || role === "staff") && (
               <Evaluations
-                key={`${student.id}-${period}-${role}`}
+                key={`${student.id}-${role}`}
                 student={student}
-                period={period}
                 role={role}
                 notify={setNotice}
               />
@@ -509,7 +432,21 @@ type WorkflowProps = {
 };
 function QuadEditor({ student, period, role, notify }: WorkflowProps) {
   const quad = student.quads[period] ?? blankQuad();
+  const [showValidation, setShowValidation] = useState(false);
   const editable = role === "student" && quad.status === "Draft";
+  const filledCount = quadFields.filter((f) => Boolean(quad[f.key].trim())).length;
+  const quadStep =
+    quad.status === "Reviewed"
+      ? 3
+      : quad.status === "Submitted"
+        ? 2
+        : filledCount > 0 || quad.project.trim()
+          ? 1
+          : 0;
+  const pastQuads = Object.entries(student.quads)
+    .filter(([m]) => m !== period)
+    .sort(([a], [b]) => b.localeCompare(a));
+
   const change = (patch: Partial<typeof quad>) =>
     updateStudent(student.id, (s) => ({
       ...s,
@@ -524,11 +461,13 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
       !quad.project.trim() ||
       quadFields.some((field) => !quad[field.key].trim())
     ) {
+      setShowValidation(true);
       notify(
         "Add a project title and a response in all four sections before submitting.",
       );
       return;
     }
+    setShowValidation(false);
     change({
       status: "Submitted",
       submittedAt: new Date().toISOString(),
@@ -540,21 +479,47 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
         challenges: quad.challenges,
       },
     });
-    notify("Quad chart submitted. Switch to Staff / mentor to review it.");
+    notify("Quad chart submitted. Switch to Student Manager to review it.");
   }
+
+  const stepper = (
+    <WorkflowStepper
+      ariaLabel="Monthly Quad Chart progress"
+      currentStep={quadStep}
+      completedAll={quad.status === "Reviewed"}
+      steps={[
+        { label: "Select Month", caption: monthLabel(period) },
+        {
+          label: "Complete 4 Quadrants",
+          caption: `${filledCount}/4 sections filled`,
+        },
+        {
+          label: "Submit & Await Feedback",
+          caption:
+            quad.status === "Reviewed"
+              ? "Manager reviewed"
+              : quad.status === "Submitted"
+                ? "In manager review"
+                : "Ready when complete",
+        },
+      ]}
+    />
+  );
+
   if (role === "staff") {
     return (
       <>
         <Heading
           eyebrow="01 / MENTOR REVIEW"
-          title={`${student.name}’s quad chart summary`}
-          text={`A quick, scannable snapshot for ${monthLabel(period)} alongside your feedback.`}
+          title={`${student.name}’s quad chart`}
+          text={`Review ${monthLabel(period)} responses and add feedback directly beside the summary.`}
         />
+        {stepper}
         <div className="prism-staff-quad-layout">
           <section className="prism-panel prism-quad-summary-panel">
             <div className="prism-detail-header">
               <div>
-                <span className="eyebrow">PROJECT</span>
+                <span className="eyebrow">PROJECT · {student.division}</span>
                 <h2>{quad.project || "Untitled project"}</h2>
                 <p className="prism-muted-note">
                   {quad.submittedAt
@@ -595,7 +560,9 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
                 {quad.reviews?.map((r, i) => (
                   <div className="prism-review-card" key={`rev-${i}`}>
                     <div className="prism-review-card-head">
-                      <strong>{r.role} review · {r.status}</strong>
+                      <strong>
+                        {r.role} review · {r.status}
+                      </strong>
                       <span className="prism-muted-note">
                         {r.reviewer} · {new Date(r.at).toLocaleString()}
                       </span>
@@ -629,7 +596,7 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
               onChange={(e) => change({ feedback: e.target.value })}
             />
             <div className="prism-actions">
-              <p>Feedback is visible in the student view.</p>
+              <p>Feedback appears immediately in the student view.</p>
               <div className="prism-form-buttons">
                 <button
                   className="button secondary"
@@ -685,10 +652,11 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
     <>
       <Heading
         eyebrow="01 / REFLECT"
-        title="Your work, in perspective."
-        text={`A four-section project snapshot for ${monthLabel(period)}.`}
+        title="Monthly Quad Chart"
+        text={`Capture your project highlights and blockers for ${monthLabel(period)}.`}
       />
-      <form onSubmit={submit}>
+      {stepper}
+      <form onSubmit={submit} noValidate>
         <div className="prism-section-bar">
           <label className="prism-project">
             Project title
@@ -697,41 +665,63 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
               maxLength={160}
               value={quad.project}
               readOnly={!editable}
+              className={
+                showValidation && !quad.project.trim() ? "is-missing" : ""
+              }
               placeholder="Name your project"
               onChange={(e) => change({ project: e.target.value })}
             />
           </label>
-          <span
-            className={`prism-badge ${quad.status === "Reviewed" ? "green" : ""}`}
-          >
-            {quad.status}
-          </span>
+          <div className="prism-pill-group">
+            <span className="prism-pill">{filledCount}/4 complete</span>
+            <span
+              className={`prism-badge ${quad.status === "Reviewed" ? "green" : ""}`}
+            >
+              {quad.status}
+            </span>
+          </div>
         </div>
         <div className="prism-quad-grid">
-          {quadFields.map((field, index) => (
-            <section className={`prism-quad quad-${index}`} key={field.key}>
-              <div className="prism-quad-heading">
-                <span>0{index + 1}</span>
-                <label htmlFor={`quad-${field.key}`}>{field.title}</label>
-              </div>
-              <p id={`hint-${field.key}`}>{field.hint}</p>
-              <textarea
-                id={`quad-${field.key}`}
-                aria-describedby={`hint-${field.key}`}
-                required
-                maxLength={5000}
-                readOnly={!editable}
-                placeholder="Add your update…"
-                value={quad[field.key]}
-                onChange={(e) => change({ [field.key]: e.target.value })}
-              />
-            </section>
-          ))}
+          {quadFields.map((field, index) => {
+            const isBlank = !quad[field.key].trim();
+            const invalid = showValidation && isBlank;
+            return (
+              <section
+                className={`prism-quad quad-${index} ${invalid ? "is-missing" : ""}`}
+                key={field.key}
+              >
+                <div className="prism-quad-heading">
+                  <span>0{index + 1}</span>
+                  <label htmlFor={`quad-${field.key}`}>{field.title}</label>
+                  {editable && (
+                    <span
+                      className={`prism-pill ${isBlank ? "amber" : "green"}`}
+                      style={{ marginLeft: "auto" }}
+                    >
+                      {isBlank ? "Required" : "Complete"}
+                    </span>
+                  )}
+                </div>
+                <p id={`hint-${field.key}`}>{field.hint}</p>
+                <textarea
+                  id={`quad-${field.key}`}
+                  aria-describedby={`hint-${field.key}`}
+                  aria-invalid={invalid || undefined}
+                  required
+                  maxLength={5000}
+                  readOnly={!editable}
+                  placeholder="Add your update…"
+                  value={quad[field.key]}
+                  onChange={(e) => change({ [field.key]: e.target.value })}
+                />
+              </section>
+            );
+          })}
         </div>
         <div className="prism-actions">
           <p>
             {editable
-              ? "Your draft saves as you type. Submit when it is ready for your mentor."
+              ? "Drafts save automatically. Submit when all four quadrants are complete."
               : "Submitted charts stay read-only until reopened for editing."}
           </p>
           {editable && (
@@ -785,14 +775,52 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
         {(!quad.comments?.length ||
           (quad.feedback &&
             !quad.comments.some((c) => c.text === quad.feedback))) && (
-          <p className="prism-preserve">
-            {quad.feedback ||
-              "Your mentor’s feedback will appear here after your check-in."}
-          </p>
-        )}
+            <p className="prism-preserve">
+              {quad.feedback ||
+                "Your mentor’s feedback will appear here after your check-in."}
+            </p>
+          )}
       </section>
+
+      {pastQuads.length > 0 && (
+        <details className="prism-panel prism-past-drawer">
+          <summary>
+            Past submissions &amp; mentor feedback ({pastQuads.length} months)
+          </summary>
+          <div className="prism-history-cards">
+            {pastQuads.map(([month, q]) => (
+              <article className="prism-history-card" key={month}>
+                <div className="prism-history-card-top">
+                  <strong>
+                    {monthLabel(month)} · {q.project || "Quad Chart"}
+                  </strong>
+                  <span
+                    className={`prism-pill ${q.status === "Reviewed" ? "green" : ""}`}
+                  >
+                    {q.status}
+                  </span>
+                </div>
+                <p className="prism-history-snippet">{q.accomplishments}</p>
+                {(q.comments?.length || q.feedback) && (
+                  <p className="prism-admin-reply">
+                    <strong>Mentor feedback:</strong>{" "}
+                    {q.comments?.[0]?.text || q.feedback}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        </details>
+      )}
     </>
   );
+}
+
+function goalLifecycleStep(goal: Goal) {
+  const approved = Boolean(goal.reviews?.some((r) => r.status === "Approved"));
+  if (!approved) return 1;
+  if ((goal.progressNotes?.length ?? 0) > 0 || goal.progress > 0) return 3;
+  return 2;
 }
 
 export function Goals({
@@ -839,12 +867,26 @@ export function Goals({
       "Goal saved. Students and staff can update progress during check-ins.",
     );
   };
+  const topStep = student.goals.length
+    ? Math.max(...student.goals.map(goalLifecycleStep))
+    : 0;
   return (
     <>
       <Heading
         eyebrow="02 / FOCUS"
-        title="Give your growth a direction."
-        text="Set SMART goals: specific, measurable, attainable, relevant, and time-bound."
+        title="Annual SMART Goals"
+        text="Set measurable engineering objectives, lock baselines with your mentor, and log milestone updates."
+      />
+      <WorkflowStepper
+        ariaLabel="SMART Goal lifecycle"
+        currentStep={topStep}
+        completedAll={student.goals.some((g) => g.progress === 100)}
+        steps={[
+          { label: "Draft SMART Goal", caption: "Define measurable outcomes" },
+          { label: "Manager Review", caption: "Baseline review" },
+          { label: "Approved & Active", caption: "Locked baseline" },
+          { label: "Ongoing Updates", caption: "Timestamped milestones" },
+        ]}
       />
       <div className="prism-section-bar">
         <div>
@@ -854,17 +896,18 @@ export function Goals({
           </h2>
           <p className="muted">
             Shared between {student.name.split(" ")[0]} and {student.mentor}.
-            Goals carry across review months.
           </p>
         </div>
-        <button
-          className="button"
-          onClick={() => setEditing("new")}
-          disabled={editing !== null || role !== "student"}
-        >
-          <Plus size={16} />
-          New SMART goal
-        </button>
+        {role === "student" && (
+          <button
+            className="button"
+            onClick={() => setEditing("new")}
+            disabled={editing !== null}
+          >
+            <Plus size={16} />
+            New SMART goal
+          </button>
+        )}
       </div>
       {editing && (
         <GoalForm
@@ -875,75 +918,85 @@ export function Goals({
         />
       )}
       <div className="prism-goal-list">
-        {student.goals.map((goal) => (
-          <article className="prism-panel prism-goal" key={goal.id}>
-            <div className="prism-section-bar">
-              <h3>{goal.title}</h3>
-              <span
-                className={`prism-badge ${goal.progress === 100 ? "green" : ""}`}
-              >
-                {goal.progress === 100
-                  ? "Completed"
-                  : goal.progress > 0
-                    ? "In progress"
-                    : "Not started"}
-              </span>
-            </div>
-            <p>{yearLabel(goal.academicYear)}</p>
-            <p>{goal.measure}</p>
-            <div className="prism-goal-details">
-              <div>
-                <small>ATTAINABLE</small>
-                <p>{goal.attainable}</p>
+        {student.goals.map((goal) => {
+          const isApproved = Boolean(
+            goal.reviews?.some((r) => r.status === "Approved"),
+          );
+          return (
+            <article className="prism-panel prism-goal" key={goal.id}>
+              <div className="prism-section-bar">
+                <h3>{goal.title}</h3>
+                <div className="prism-pill-group">
+                  <span className={`prism-badge ${isApproved ? "green" : ""}`}>
+                    {isApproved ? "Baseline Locked" : "Awaiting Approval"}
+                  </span>
+                  <span
+                    className={`prism-badge ${goal.progress === 100 ? "green" : ""}`}
+                  >
+                    {goal.progress === 100
+                      ? "Completed"
+                      : goal.progress > 0
+                        ? "In progress"
+                        : "Not started"}
+                  </span>
+                </div>
               </div>
-              <div>
-                <small>RELEVANT</small>
-                <p>{goal.relevant}</p>
+              <p>{yearLabel(goal.academicYear)}</p>
+              <p>{goal.measure}</p>
+              <div className="prism-goal-details">
+                <div>
+                  <small>ATTAINABLE</small>
+                  <p>{goal.attainable}</p>
+                </div>
+                <div>
+                  <small>RELEVANT</small>
+                  <p>{goal.relevant}</p>
+                </div>
               </div>
-            </div>
-            <div className="prism-progress-label">
-              <label htmlFor={`progress-${goal.id}`}>
-                Progress · {goal.progress}%
-              </label>
-              <span>
-                Target:{" "}
-                {new Date(`${goal.due}T12:00:00`).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
-            <input
-              disabled={role !== "student"}
-              className="prism-range"
-              id={`progress-${goal.id}`}
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              value={goal.progress}
-              onChange={(e) =>
-                persist(student.id, (s) => ({
-                  ...s,
-                  goals: s.goals.map((g) =>
-                    g.id === goal.id
-                      ? { ...g, progress: Number(e.target.value) }
-                      : g,
-                  ),
-                }))
-              }
-            />
-            <ReviewHistory reviews={goal.reviews} />
-            {role === "student" && (
-              <ProgressNote
-                goal={goal}
-                onSave={(note) =>
+              <div className="prism-progress-label">
+                <label htmlFor={`progress-${goal.id}`}>
+                  Progress · {goal.progress}%
+                </label>
+                <span>
+                  Target:{" "}
+                  {new Date(`${goal.due}T12:00:00`).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </span>
+              </div>
+              <input
+                disabled={role !== "student"}
+                className="prism-range"
+                id={`progress-${goal.id}`}
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={goal.progress}
+                onChange={(e) =>
                   persist(student.id, (s) => ({
                     ...s,
                     goals: s.goals.map((g) =>
                       g.id === goal.id
-                        ? {
+                        ? { ...g, progress: Number(e.target.value) }
+                        : g,
+                    ),
+                  }))
+                }
+              />
+              <GoalTimelineChart goal={goal} />
+              <ReviewHistory reviews={goal.reviews} />
+              {role === "student" && (
+                <ProgressNote
+                  goal={goal}
+                  onSave={(note) =>
+                    persist(student.id, (s) => ({
+                      ...s,
+                      goals: s.goals.map((g) =>
+                        g.id === goal.id
+                          ? {
                             ...g,
                             original: g.original ?? {
                               title: g.title,
@@ -956,24 +1009,34 @@ export function Goals({
                             },
                             progressNotes: [...(g.progressNotes ?? []), note],
                           }
-                        : g,
-                    ),
-                  }))
-                }
-              />
-            )}
-            {role === "staff" && (
-              <>
-                <ProgressHistory goal={goal} />
-                <button
-                  className="button secondary"
-                  onClick={() =>
-                    persist(student.id, (s) => ({
-                      ...s,
-                      goals: s.goals.map((g) =>
-                        g.id === goal.id
-                          ? {
+                          : g,
+                      ),
+                    }))
+                  }
+                />
+              )}
+              {role === "staff" && (
+                <>
+                  <ProgressHistory goal={goal} />
+                  <button
+                    className="button"
+                    disabled={isApproved}
+                    onClick={() => {
+                      persist(student.id, (s) => ({
+                        ...s,
+                        goals: s.goals.map((g) =>
+                          g.id === goal.id
+                            ? {
                               ...g,
+                              original: g.original ?? {
+                                title: g.title,
+                                measure: g.measure,
+                                attainable: g.attainable,
+                                relevant: g.relevant,
+                                due: g.due,
+                                academicYear: g.academicYear,
+                                milestones: g.milestones,
+                              },
                               reviews: [
                                 ...(g.reviews ?? []),
                                 {
@@ -981,34 +1044,41 @@ export function Goals({
                                   role: "Manager",
                                   status: "Approved",
                                   at: new Date().toISOString(),
-                                  comment: "",
+                                  comment: "Baseline approved and locked.",
                                 },
                               ],
                             }
-                          : g,
-                      ),
-                    }))
-                  }
-                >
-                  Approve goal
-                </button>
-              </>
-            )}
-            <div className="prism-goal-bottom">
-              <span>
-                <Check size={14} />
-                Progress saves automatically
-              </span>
-              <button
-                className="button secondary small-button"
-                disabled={editing !== null}
-                onClick={() => setEditing(goal)}
-              >
-                Edit goal
-              </button>
-            </div>
-          </article>
-        ))}
+                            : g,
+                        ),
+                      }));
+                      notify("Goal baseline approved and locked.");
+                    }}
+                  >
+                    <Lock size={15} />
+                    {isApproved
+                      ? "Baseline approved & locked"
+                      : "Approve & Lock Baseline"}
+                  </button>
+                </>
+              )}
+              <div className="prism-goal-bottom">
+                <span>
+                  <Check size={14} />
+                  Progress saves automatically
+                </span>
+                {role === "student" && (
+                  <button
+                    className="button secondary small-button"
+                    disabled={editing !== null}
+                    onClick={() => setEditing(goal)}
+                  >
+                    Edit goal
+                  </button>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
       {student.goals.length === 0 && (
         <div className="prism-panel">
@@ -1141,50 +1211,138 @@ function GoalForm({
   );
 }
 
+function ratingLabel(score: number | null | undefined) {
+  if (score == null) return "Not recorded";
+  const found = ratingLevels.find((l) => l.value === score);
+  return found ? found.label : `${score}`;
+}
+
 export function Evaluations({
   student,
-  period,
   role,
   notify,
   updateStudent: persist = updateStudent,
-}: WorkflowProps) {
-  const draft = student.evaluationDrafts[period] ?? blankEvaluation();
-  const selfAssessment =
-    student.selfAssessments[period] ?? blankSelfAssessment();
-  const quad = student.quads[period];
+}: Omit<WorkflowProps, "period"> & { period?: string }) {
+  const currentSchoolYear = academicYear();
+  const years = yearOptions([
+    ...student.evaluations.map(
+      (e) => e.academicYear ?? parseSchoolYear(e.schoolYear ?? e.period),
+    ),
+    ...Object.keys(student.selfAssessments).map(parseSchoolYear),
+    ...Object.keys(student.evaluationDrafts).map(parseSchoolYear),
+  ]);
+  const [selectedYear, setSelectedYear] = useState(currentSchoolYear);
+  const [managerDraftOpen, setManagerDraftOpen] = useState(false);
+
+  const isPastYear = selectedYear < currentSchoolYear;
+  const yearState = getYearEvaluationState(student, selectedYear);
+  const syKey = yearState.storageKey;
+  const sySlug = schoolYearKey(selectedYear);
+  const published = yearState.publishedEvaluation;
+  const selfAssessment = yearState.selfAssessment
+    ? {
+        ...yearState.selfAssessment,
+        ratings: normalizeRatings(yearState.selfAssessment.ratings, null),
+      }
+    : null;
+  const rawDraft = yearState.draft ?? blankEvaluation();
+  const draft = {
+    ...rawDraft,
+    ratings: normalizeRatings(rawDraft.ratings, 3).map((v) => v ?? 3),
+  };
+  const yearQuads = Object.entries(student.quads)
+    .filter(([m]) => parseSchoolYear(m) === selectedYear)
+    .sort(([a], [b]) => b.localeCompare(a));
+  const latestQuad = yearQuads[0]?.[1];
+
+  const [outlookDraft, setOutlookDraft] = useState({
+    timeSlot: "Thu 2:00 PM – 2:30 PM EST",
+    locationOrLink: `https://teams.microsoft.com/l/meetup-join/cdme-${student.id}`,
+  });
+  const [showOutlookCard, setShowOutlookCard] = useState(false);
+
+  const evalStep =
+    published?.calibration?.managerSigned &&
+    published.calibration.studentSigned
+      ? 4
+      : published?.outlookMeeting
+        ? 3
+        : published
+          ? 2
+          : selfAssessment?.submittedAt
+            ? 1
+            : 0;
+
+  function startEvaluation() {
+    if (isPastYear || published || selfAssessment) return;
+    persist(student.id, (s) => ({
+      ...s,
+      selfAssessments: {
+        ...s.selfAssessments,
+        [sySlug]: {
+          ...blankSelfAssessment(),
+          schoolYear: sySlug,
+        },
+      },
+    }));
+    notify(`Started ${yearLabel(selectedYear)} evaluation draft.`);
+  }
+
   function submitSelfAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (selfAssessment.ratings.some((rating) => rating === null)) {
-      notify("Choose a score for every criterion before submitting.");
+    if (isPastYear || published || selfAssessment?.submittedAt) {
+      notify(
+        `An evaluation for ${yearLabel(selectedYear)} has already been submitted.`,
+      );
+      return;
+    }
+    if (!selfAssessment || selfAssessment.ratings.some((r) => r === null)) {
+      notify("Rate all 7 competencies before submitting.");
       return;
     }
     persist(student.id, (s) => ({
       ...s,
       selfAssessments: {
         ...s.selfAssessments,
-        [period]: { ...selfAssessment, submittedAt: new Date().toISOString() },
+        [syKey]: {
+          ...selfAssessment,
+          schoolYear: sySlug,
+          submittedAt: new Date().toISOString(),
+        },
       },
     }));
     notify(
-      "Self-assessment submitted. Compare your scores with your manager at your meeting.",
+      `Self-assessment submitted for ${yearLabel(selectedYear)}. Your manager can now complete their review.`,
     );
   }
-  const updateDraft = (patch: Partial<typeof draft>) =>
+
+  const updateDraft = (patch: Partial<typeof draft>) => {
+    if (isPastYear || published) return;
     persist(student.id, (s) => ({
       ...s,
       evaluationDrafts: {
         ...s.evaluationDrafts,
-        [period]: {
-          ...(s.evaluationDrafts[period] ?? blankEvaluation()),
+        [syKey]: {
+          ...draft,
           ...patch,
+          schoolYear: sySlug,
         },
       },
     }));
+  };
+
   function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const submittedAt = selfAssessment.submittedAt;
+    if (isPastYear || published) {
+      notify(
+        `Only one performance evaluation is allowed per school year (${yearLabel(selectedYear)}).`,
+      );
+      return;
+    }
+    const submittedAt = selfAssessment?.submittedAt;
     if (
       !submittedAt ||
+      !selfAssessment ||
       selfAssessment.ratings.some((rating) => rating === null)
     ) {
       notify(
@@ -1202,235 +1360,620 @@ export function Evaluations({
       );
       return;
     }
-    persist(student.id, (s) => ({
-      ...s,
-      evaluations: [
-        {
-          ...draft,
-          selfAssessment: {
-            ratings: selfAssessment.ratings.filter((rating) => rating !== null),
-            submittedAt,
-            comments: selfAssessment.comments,
+    persist(student.id, (s) => {
+      const nextDrafts = { ...s.evaluationDrafts };
+      delete nextDrafts[syKey];
+      return {
+        ...s,
+        evaluations: [
+          {
+            ...draft,
+            selfAssessment: {
+              ratings: selfAssessment.ratings.filter(
+                (rating): rating is number => rating !== null,
+              ),
+              submittedAt,
+              comments: selfAssessment.comments,
+            },
+            id: crypto.randomUUID(),
+            period: yearState.periodFallback,
+            academicYear: selectedYear,
+            schoolYear: sySlug,
+            publishedAt: new Date().toISOString(),
+            reviewer: s.mentor,
+            accomplishments:
+              latestQuad?.accomplishments ||
+              `Completed ${yearLabel(selectedYear)} project milestones.`,
+            goals: s.goals
+              .filter((g) => g.academicYear === selectedYear)
+              .map((g) => ({ title: g.title, progress: g.progress })),
           },
-          id: crypto.randomUUID(),
-          period,
-          academicYear: academicYear(period),
-          publishedAt: new Date().toISOString(),
-          reviewer: s.mentor,
-          accomplishments:
-            quad?.accomplishments ||
-            "No accomplishments recorded for this month.",
-          goals: s.goals.map((g) => ({ title: g.title, progress: g.progress })),
-        },
-        ...s.evaluations,
-      ],
-      evaluationDrafts: { ...s.evaluationDrafts, [period]: blankEvaluation() },
-    }));
+          ...s.evaluations,
+        ],
+        evaluationDrafts: nextDrafts,
+      };
+    });
+    setShowOutlookCard(true);
     notify(
-      "Evaluation published. Switch to Student to see the feedback and next steps.",
+      `Evaluation published for ${yearLabel(selectedYear)}. Generate the Outlook 1-on-1 invite below.`,
     );
   }
+
+  function scheduleOutlook(evalId: string) {
+    if (isPastYear) return;
+    persist(student.id, (s) => ({
+      ...s,
+      evaluations: s.evaluations.map((e) =>
+        e.id === evalId
+          ? {
+              ...e,
+              outlookMeeting: {
+                scheduledAt: new Date().toISOString(),
+                timeSlot: outlookDraft.timeSlot,
+                locationOrLink: outlookDraft.locationOrLink,
+                organizer: s.mentor,
+                status: "Scheduled",
+              },
+            }
+          : e,
+      ),
+    }));
+    setShowOutlookCard(false);
+    notify("Outlook 1-on-1 invite generated and tracked.");
+  }
+
+  function updateCalibration(
+    evalId: string,
+    patch: Partial<NonNullable<Student["evaluations"][number]["calibration"]>>,
+  ) {
+    if (isPastYear) return;
+    persist(student.id, (s) => ({
+      ...s,
+      evaluations: s.evaluations.map((e) => {
+        if (e.id !== evalId) return e;
+        const prev = e.calibration ?? {
+          managerSigned: false,
+          studentSigned: false,
+          continueNextSemester: true,
+          continuationNotes: "",
+        };
+        return {
+          ...e,
+          calibration: {
+            ...prev,
+            ...patch,
+          },
+        };
+      }),
+    }));
+  }
+
+  const otherEvaluations = student.evaluations.filter(
+    (e) =>
+      (e.academicYear ?? parseSchoolYear(e.schoolYear ?? e.period)) !==
+      selectedYear,
+  );
+
   return (
     <>
       <Heading
         eyebrow="03 / GROW"
-        title="Feedback that moves you forward."
-        text="Complete your self-assessment before your meeting, then compare scores with your manager and agree on next steps."
+        title="Annual Performance Evaluation"
+        text="Completed once per school year: rate 7 core competencies, meet via Outlook 1-on-1, and co-sign final calibration."
       />
-      {role === "staff" ? (
-        <div className="prism-eval-grid">
-          <form className="prism-panel" onSubmit={publish}>
+      <div className="prism-eval-year-bar">
+        <YearSelect
+          value={selectedYear}
+          onChange={(yr) => {
+            setSelectedYear(yr);
+            setManagerDraftOpen(false);
+            setShowOutlookCard(false);
+          }}
+          years={years}
+        />
+        <span
+          className={`prism-pill ${
+            published
+              ? "green"
+              : isPastYear
+                ? ""
+                : selfAssessment?.submittedAt
+                  ? "blue"
+                  : selfAssessment
+                    ? "amber"
+                    : ""
+          }`}
+        >
+          {yearLabel(selectedYear)} ·{" "}
+          {published
+            ? "Completed (Read-Only)"
+            : isPastYear
+              ? "Past Year (Read-Only)"
+              : selfAssessment?.submittedAt
+                ? "Submitted · Awaiting Manager"
+                : selfAssessment
+                  ? "Draft in Progress"
+                  : "Not Started"}
+        </span>
+      </div>
+
+      <WorkflowStepper
+        ariaLabel="Annual Evaluation 4-stage progress"
+        currentStep={evalStep}
+        completedAll={evalStep === 4}
+        steps={[
+          { label: "Student Self-Eval", caption: yearLabel(selectedYear) },
+          { label: "Manager Review", caption: "Parallel evaluation" },
+          { label: "Outlook 1-on-1 Invite", caption: "Meeting scheduled" },
+          { label: "Final Calibration & Co-Sign", caption: "Dual sign-off" },
+        ]}
+      />
+
+      {/* STATE 1: Completed evaluation for selected school year -> strict read-only summary */}
+      {published ? (
+        <>
+          <article className="prism-panel prism-published">
             <div className="prism-section-bar">
-              <h2>Evaluate {student.name.split(" ")[0]}</h2>
-              <span className="prism-badge">Staff draft</span>
-            </div>
-            <p className="muted">
-              {monthLabel(period)} · Reviewer: {student.mentor}
-            </p>
-            {selfAssessment.submittedAt ? (
-              <>
-                <h3>Compare scores together</h3>
+              <div>
+                <span className="eyebrow">
+                  {yearLabel(selectedYear)} · ANNUAL EVALUATION SUMMARY
+                </span>
+                <h2>
+                  {student.name} — {yearLabel(selectedYear)} Evaluation
+                </h2>
                 <p className="muted">
-                  Use the student’s submitted scores and your manager scores to
-                  discuss each criterion during the meeting.
+                  Reviewed by {published.reviewer} · Published{" "}
+                  {new Date(published.publishedAt).toLocaleDateString("en-US")}
                 </p>
-                <ScoreComparison
-                  studentRatings={selfAssessment.ratings}
-                  managerRatings={draft.ratings}
-                />
-              </>
-            ) : (
-              <p className="prism-student-tip">
-                Waiting for the student’s self-assessment for{" "}
-                {monthLabel(period)}. You can prepare your scores and feedback
-                now.
-              </p>
-            )}
-            <h3>Manager scores</h3>
-            <p className="prism-rubric">
-              1 Needs support · 2 Developing · 3 Meets expectations · 4 Exceeds
-              expectations · 5 Exceptional
-            </p>
-            <div className="prism-ratings">
-              {criteria.map((criterion, index) => (
-                <label key={criterion}>
-                  {criterion}
-                  <select
-                    value={draft.ratings[index]}
-                    onChange={(e) =>
-                      updateDraft({
-                        ratings: draft.ratings.map((rating, i) =>
-                          i === index ? Number(e.target.value) : rating,
-                        ),
-                      })
-                    }
-                  >
-                    {[
-                      "Needs support",
-                      "Developing",
-                      "Meets expectations",
-                      "Exceeds expectations",
-                      "Exceptional",
-                    ].map((label, i) => (
-                      <option value={i + 1} key={label}>
-                        {i + 1} — {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-            <label className="prism-field">
-              Strengths
-              <textarea
-                required
-                maxLength={3000}
-                value={draft.strengths}
-                onChange={(e) => updateDraft({ strengths: e.target.value })}
-                placeholder="What is going well? Cite a concrete example."
-              />
-            </label>
-            <label className="prism-field">
-              Areas for improvement
-              <textarea
-                required
-                maxLength={3000}
-                value={draft.improvement}
-                onChange={(e) => updateDraft({ improvement: e.target.value })}
-                placeholder="Where would support or practice help?"
-              />
-            </label>
-            <label className="prism-field">
-              Recommended next steps
-              <textarea
-                required
-                maxLength={3000}
-                value={draft.nextSteps}
-                onChange={(e) => updateDraft({ nextSteps: e.target.value })}
-                placeholder="Agree on actions that can inform the next SMART goal."
-              />
-            </label>
-            <div className="prism-actions">
-              <p>
-                Compare scores at your meeting, then publish the review. Drafts
-                save automatically.
-              </p>
-              <button
-                className="button"
-                type="submit"
-                disabled={!selfAssessment.submittedAt}
-              >
-                Publish evaluation <ArrowRight size={16} />
-              </button>
-            </div>
-          </form>
-          <aside className="prism-panel prism-evidence">
-            <p className="eyebrow">CHECK-IN CONTEXT</p>
-            <h2>The work behind the feedback</h2>
-            <h3>Project accomplishments</h3>
-            <p className="prism-preserve">
-              {quad?.accomplishments ||
-                "No accomplishments recorded for this month. Add a quad chart to give this review context."}
-            </p>
-            <h3>Goal progress</h3>
-            {student.goals.map((goal) => (
-              <div className="prism-evidence-goal" key={goal.id}>
-                <strong>{goal.title}</strong>
-                <progress
-                  aria-label={`${goal.title} progress`}
-                  value={goal.progress}
-                  max={100}
-                />
-                <span>{goal.progress}% complete</span>
               </div>
-            ))}
-            {!student.goals.length && <p>No goals yet.</p>}
-            <small>
-              Publishing preserves this context with the evaluation.
-            </small>
-          </aside>
+              <div className="prism-pill-group">
+                <span className="prism-badge green">
+                  Completed ·{" "}
+                  {(
+                    published.ratings.reduce((sum, r) => sum + r, 0) /
+                    published.ratings.length
+                  ).toFixed(1)}{" "}
+                  / 4
+                </span>
+                {published.calibration?.managerSigned &&
+                  published.calibration?.studentSigned && (
+                    <span className="prism-pill green">
+                      <CheckCircle2 size={12} /> Calibrated &amp; Co-Signed
+                    </span>
+                  )}
+              </div>
+            </div>
+            <p className="prism-readonly-banner">
+              <Lock size={14} aria-hidden="true" />
+              This {yearLabel(selectedYear)} evaluation is finalized and
+              read-only. Only one evaluation can be submitted per school year.
+            </p>
+            <ScoreComparison
+              studentRatings={published.selfAssessment?.ratings}
+              managerRatings={published.ratings}
+            />
+            <div className="prism-published-feedback">
+              <div>
+                <h4>Strengths</h4>
+                <p>{published.strengths}</p>
+              </div>
+              <div>
+                <h4>Areas for improvement</h4>
+                <p>{published.improvement}</p>
+              </div>
+              <div>
+                <h4>Recommended next steps</h4>
+                <p>{published.nextSteps}</p>
+              </div>
+            </div>
+
+            {published.outlookMeeting && (
+              <div className="prism-calibration-box">
+                <div className="prism-calibration-head">
+                  <div>
+                    <span className="eyebrow">1-ON-1 &amp; CO-SIGN</span>
+                    <h4>
+                      <Video size={14} /> Outlook 1-on-1 ·{" "}
+                      {published.outlookMeeting.timeSlot}
+                    </h4>
+                    <p className="prism-muted-note">
+                      {published.outlookMeeting.locationOrLink}
+                    </p>
+                  </div>
+                  <div className="prism-pill-group">
+                    <span
+                      className={`prism-pill ${published.calibration?.managerSigned ? "green" : "amber"}`}
+                    >
+                      Manager:{" "}
+                      {published.calibration?.managerSigned
+                        ? "Signed"
+                        : "Pending"}
+                    </span>
+                    <span
+                      className={`prism-pill ${published.calibration?.studentSigned ? "green" : "amber"}`}
+                    >
+                      Student:{" "}
+                      {published.calibration?.studentSigned
+                        ? "Co-Signed"
+                        : "Pending"}
+                    </span>
+                  </div>
+                </div>
+                <div className="prism-calibration-controls">
+                  <label className="prism-checkbox-label">
+                    <input
+                      type="checkbox"
+                      disabled={isPastYear || role !== "staff"}
+                      checked={
+                        published.calibration?.continueNextSemester ?? true
+                      }
+                      onChange={(e) =>
+                        updateCalibration(published.id, {
+                          continueNextSemester: e.target.checked,
+                        })
+                      }
+                    />
+                    Continue next semester
+                  </label>
+                  {!isPastYear &&
+                    role === "staff" &&
+                    !published.calibration?.managerSigned && (
+                      <button
+                        type="button"
+                        className="button secondary small-button"
+                        onClick={() => {
+                          updateCalibration(published.id, {
+                            managerSigned: true,
+                            managerSignedAt: new Date().toISOString(),
+                            calibratedAt: new Date().toISOString(),
+                          });
+                          notify("Manager calibration signed.");
+                        }}
+                      >
+                        Sign Calibration (Manager)
+                      </button>
+                    )}
+                  {!isPastYear &&
+                    role === "student" &&
+                    !published.calibration?.studentSigned && (
+                      <button
+                        type="button"
+                        className="button secondary small-button"
+                        onClick={() => {
+                          updateCalibration(published.id, {
+                            studentSigned: true,
+                            studentSignedAt: new Date().toISOString(),
+                          });
+                          notify("Evaluation co-signed by student.");
+                        }}
+                      >
+                        Co-Sign Evaluation (Student)
+                      </button>
+                    )}
+                </div>
+              </div>
+            )}
+
+            <details>
+              <summary>Project and goal context at publication</summary>
+              <p className="prism-preserve">{published.accomplishments}</p>
+              <ul>
+                {published.goals.map((goal, index) => (
+                  <li key={index}>
+                    {goal.title} — {goal.progress}% complete
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </article>
+
+          {!isPastYear &&
+            role === "staff" &&
+            (showOutlookCard || !published.outlookMeeting) && (
+              <section
+                className="prism-panel prism-outlook-card"
+                aria-label="Automated Outlook Meeting Invite"
+              >
+                <div className="prism-review-card-head">
+                  <div>
+                    <span className="eyebrow">
+                      STAGE 3 · OUTLOOK 1-ON-1 INVITE
+                    </span>
+                    <h2>Generate Automated Outlook Meeting Invite</h2>
+                  </div>
+                  <span className="prism-pill amber">Ready to schedule</span>
+                </div>
+                <p className="prism-muted-note">
+                  Pre-populated for <strong>{student.name}</strong> (
+                  {student.division}) and <strong>{student.mentor}</strong>.
+                </p>
+                <div className="prism-form-grid">
+                  <label className="prism-field">
+                    Suggested time slot
+                    <input
+                      value={outlookDraft.timeSlot}
+                      onChange={(e) =>
+                        setOutlookDraft({
+                          ...outlookDraft,
+                          timeSlot: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="prism-field">
+                    Teams meeting link
+                    <input
+                      value={outlookDraft.locationOrLink}
+                      onChange={(e) =>
+                        setOutlookDraft({
+                          ...outlookDraft,
+                          locationOrLink: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="prism-form-buttons">
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => scheduleOutlook(published.id)}
+                  >
+                    <CalendarPlus size={16} /> Generate Outlook Meeting Invite
+                  </button>
+                </div>
+              </section>
+            )}
+        </>
+      ) : isPastYear ? (
+        /* STATE 2: Past school year with no evaluation recorded */
+        <div className="prism-empty">
+          <ClipboardCheck size={30} />
+          <h2>No evaluation recorded for {yearLabel(selectedYear)}</h2>
+          <p>
+            Past school years are read-only. Select {yearLabel(currentSchoolYear)}{" "}
+            above to work on this year’s evaluation.
+          </p>
         </div>
-      ) : (
-        <form className="prism-panel" onSubmit={submitSelfAssessment}>
+      ) : role === "staff" ? (
+        /* STATE 3/4 (Manager): Active school year before publication */
+        !selfAssessment && !yearState.draft && !managerDraftOpen ? (
+          <div className="prism-empty">
+            <ClipboardCheck size={30} />
+            <h2>
+              {student.name.split(" ")[0]} has not started{" "}
+              {yearLabel(selectedYear)}
+            </h2>
+            <p>
+              Once {student.name.split(" ")[0]} starts and submits their
+              self-evaluation for {yearLabel(selectedYear)}, you can publish your
+              parallel evaluation.
+            </p>
+            <button
+              type="button"
+              className="button secondary"
+              style={{ marginTop: 14 }}
+              onClick={() => setManagerDraftOpen(true)}
+            >
+              Prepare manager draft notes
+            </button>
+          </div>
+        ) : (
+          <div className="prism-eval-grid">
+            <form className="prism-panel" onSubmit={publish}>
+              <div className="prism-section-bar">
+                <h2>
+                  Evaluate {student.name.split(" ")[0]} ·{" "}
+                  {yearLabel(selectedYear)}
+                </h2>
+                <span className="prism-badge">
+                  {selfAssessment?.submittedAt
+                    ? "Student Self-Eval Ready"
+                    : "Awaiting Student Self-Eval"}
+                </span>
+              </div>
+              <p className="muted">
+                Annual cadence · Reviewer: {student.mentor}
+              </p>
+              <div className="prism-criteria-list">
+                {coreCompetencies.map((comp, index) => (
+                  <div className="prism-side-by-side-criterion" key={comp.name}>
+                    <div className="prism-self-score-banner">
+                      <span className="small muted">Student Self-Rating:</span>
+                      <span className="prism-pill">
+                        {selfAssessment?.submittedAt
+                          ? ratingLabel(selfAssessment.ratings[index])
+                          : "Pending"}
+                      </span>
+                    </div>
+                    <SingleCriterionRating
+                      name={comp.name}
+                      description={comp.description}
+                      value={draft.ratings[index]}
+                      onChange={(val) =>
+                        updateDraft({
+                          ratings: draft.ratings.map((rating, i) =>
+                            i === index ? val : rating,
+                          ),
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+              <label className="prism-field">
+                Strengths
+                <textarea
+                  required
+                  maxLength={3000}
+                  value={draft.strengths}
+                  onChange={(e) => updateDraft({ strengths: e.target.value })}
+                  placeholder="What is going well? Cite a concrete example."
+                />
+              </label>
+              <label className="prism-field">
+                Areas for improvement
+                <textarea
+                  required
+                  maxLength={3000}
+                  value={draft.improvement}
+                  onChange={(e) => updateDraft({ improvement: e.target.value })}
+                  placeholder="Where would support or practice help?"
+                />
+              </label>
+              <label className="prism-field">
+                Recommended next steps
+                <textarea
+                  required
+                  maxLength={3000}
+                  value={draft.nextSteps}
+                  onChange={(e) => updateDraft({ nextSteps: e.target.value })}
+                  placeholder="Agree on actions that inform the next SMART goal."
+                />
+              </label>
+              <div className="prism-actions">
+                <p>
+                  Publish your ratings to generate the Outlook 1-on-1 meeting
+                  invite for {yearLabel(selectedYear)}.
+                </p>
+                <button
+                  className="button"
+                  type="submit"
+                  disabled={!selfAssessment?.submittedAt}
+                >
+                  Publish evaluation <ArrowRight size={16} />
+                </button>
+              </div>
+            </form>
+            <aside className="prism-panel prism-evidence">
+              <p className="eyebrow">
+                {yearLabel(selectedYear)} CONTEXT
+              </p>
+              <h2>Work behind the feedback</h2>
+              <h3>Recent accomplishments</h3>
+              <p className="prism-preserve">
+                {latestQuad?.accomplishments ||
+                  "No quad chart accomplishments recorded for this school year yet."}
+              </p>
+              <h3>School-year goals</h3>
+              {student.goals
+                .filter((g) => g.academicYear === selectedYear)
+                .map((goal) => (
+                  <div className="prism-evidence-goal" key={goal.id}>
+                    <strong>{goal.title}</strong>
+                    <progress
+                      aria-label={`${goal.title} progress`}
+                      value={goal.progress}
+                      max={100}
+                    />
+                    <span>{goal.progress}% complete</span>
+                  </div>
+                ))}
+              {!student.goals.some((g) => g.academicYear === selectedYear) && (
+                <p>No goals recorded for {yearLabel(selectedYear)}.</p>
+              )}
+            </aside>
+          </div>
+        )
+      ) : !selfAssessment ? (
+        /* STATE 3 (Student): No evaluation started for active school year */
+        <div className="prism-empty">
+          <ClipboardCheck size={30} />
+          <h2>No evaluation started for {yearLabel(selectedYear)}</h2>
+          <p>
+            Performance evaluations occur once per school year. Start your{" "}
+            {yearLabel(selectedYear)} self-evaluation to rate the 7 core
+            competencies and prepare for your 1-on-1 with {student.mentor}.
+          </p>
+          <button
+            type="button"
+            className="button"
+            style={{ marginTop: 16 }}
+            onClick={startEvaluation}
+          >
+            Start {yearLabel(selectedYear)} Evaluation <ArrowRight size={16} />
+          </button>
+        </div>
+      ) : selfAssessment.submittedAt ? (
+        /* STATE 4b (Student): Self-eval submitted, locked while awaiting manager */
+        <section className="prism-panel">
           <div className="prism-section-bar">
-            <h2>Your self-assessment</h2>
-            <span className="prism-badge">
-              {selfAssessment.submittedAt
-                ? "Ready for meeting"
-                : "Student draft"}
+            <div>
+              <span className="eyebrow">{yearLabel(selectedYear)}</span>
+              <h2>Your {yearLabel(selectedYear)} Self-Evaluation</h2>
+            </div>
+            <span className="prism-pill blue">
+              Submitted · Awaiting Manager Review
             </span>
           </div>
+          <p className="prism-readonly-banner">
+            <Lock size={14} aria-hidden="true" />
+            Submitted on{" "}
+            {new Date(selfAssessment.submittedAt).toLocaleDateString("en-US")}.
+            Your manager ({student.mentor}) will publish their review and
+            schedule your Outlook 1-on-1.
+          </p>
+          <div className="prism-criteria-list">
+            {coreCompetencies.map((comp, index) => (
+              <div className="prism-criterion-card" key={comp.name}>
+                <div className="prism-criterion-head">
+                  <span className="prism-criterion-title">{comp.name}</span>
+                  <CompetencyInfoButton
+                    name={comp.name}
+                    description={comp.description}
+                  />
+                  <span className="prism-pill" style={{ marginLeft: "auto" }}>
+                    {ratingLabel(selfAssessment.ratings[index])}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          {selfAssessment.comments && (
+            <div className="prism-detail-extra">
+              <h3>Student comments</h3>
+              <p className="prism-preserve">{selfAssessment.comments}</p>
+            </div>
+          )}
+        </section>
+      ) : (
+        /* STATE 4a (Student): Draft in progress */
+        <form className="prism-panel" onSubmit={submitSelfAssessment}>
+          <div className="prism-section-bar">
+            <h2>
+              Your {yearLabel(selectedYear)} self-evaluation (7 Core Criteria)
+            </h2>
+            <span className="prism-badge">Draft</span>
+          </div>
           <p className="muted">
-            {monthLabel(period)} · Score each criterion before you meet with{" "}
-            {student.mentor}.
+            {yearLabel(selectedYear)} · Click ⓘ next to any competency for CDME
+            criteria guidance. Drafts save automatically.
           </p>
-          <p className="prism-rubric">
-            1 Needs support · 2 Developing · 3 Meets expectations · 4 Exceeds
-            expectations · 5 Exceptional
-          </p>
-          <div className="prism-ratings">
-            {criteria.map((criterion, index) => (
-              <label key={criterion}>
-                {criterion}
-                <select
-                  required
-                  value={selfAssessment.ratings[index] ?? ""}
-                  onChange={(event) =>
-                    persist(student.id, (s) => ({
-                      ...s,
-                      selfAssessments: {
-                        ...s.selfAssessments,
-                        [period]: {
-                          ratings: (
-                            s.selfAssessments[period] ?? blankSelfAssessment()
-                          ).ratings.map((rating, i) =>
-                            i === index
-                              ? event.target.value
-                                ? Number(event.target.value)
-                                : null
-                              : rating,
-                          ),
-                          submittedAt: null,
-                          comments: selfAssessment.comments,
-                        },
+          <div className="prism-criteria-list">
+            {coreCompetencies.map((comp, index) => (
+              <SingleCriterionRating
+                key={comp.name}
+                name={comp.name}
+                description={comp.description}
+                value={selfAssessment.ratings[index]}
+                onChange={(val) =>
+                  persist(student.id, (s) => ({
+                    ...s,
+                    selfAssessments: {
+                      ...s.selfAssessments,
+                      [syKey]: {
+                        ratings: normalizeRatings(
+                          s.selfAssessments[syKey]?.ratings,
+                          null,
+                        ).map((rating, i) => (i === index ? val : rating)),
+                        submittedAt: null,
+                        schoolYear: sySlug,
+                        comments: selfAssessment.comments,
                       },
-                    }))
-                  }
-                >
-                  <option value="">Choose a score</option>
-                  {[
-                    "Needs support",
-                    "Developing",
-                    "Meets expectations",
-                    "Exceeds expectations",
-                    "Exceptional",
-                  ].map((label, i) => (
-                    <option value={i + 1} key={label}>
-                      {i + 1} — {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                    },
+                  }))
+                }
+              />
             ))}
           </div>
           <label className="prism-field">
@@ -1443,8 +1986,9 @@ export function Evaluations({
                   ...s,
                   selfAssessments: {
                     ...s.selfAssessments,
-                    [period]: {
+                    [syKey]: {
                       ...selfAssessment,
+                      schoolYear: sySlug,
                       comments: e.target.value,
                       submittedAt: null,
                     },
@@ -1455,90 +1999,60 @@ export function Evaluations({
           </label>
           <div className="prism-actions">
             <p>
-              {selfAssessment.submittedAt
-                ? "Your scores are ready to compare in the manager view. If you change a score, submit again before your meeting."
-                : "Drafts save automatically. Submit all four scores to share them with your manager."}
+              Select one level for all 7 competencies to submit for{" "}
+              {yearLabel(selectedYear)}.
             </p>
             <button
               className="button"
               type="submit"
-              disabled={
-                !!selfAssessment.submittedAt ||
-                selfAssessment.ratings.some((rating) => rating === null)
-              }
+              disabled={selfAssessment.ratings.some((rating) => rating === null)}
             >
               Submit self-assessment <ArrowRight size={16} />
             </button>
           </div>
         </form>
       )}
-      <section className="prism-eval-history">
-        <h2>
-          Published evaluations{" "}
-          <span className="prism-count">{student.evaluations.length}</span>
-        </h2>
-        <p className="muted">Your feedback history across all review months.</p>
-        {student.evaluations.length === 0 && (
-          <div className="prism-empty">
-            <ClipboardCheck size={30} />
-            <h3>Your next chapter starts with a conversation.</h3>
-            <p>
-              No evaluations published yet. Submit your self-assessment, then
-              compare scores with your manager at your meeting.
-            </p>
+
+      {/* Historical School Years Quick View */}
+      {otherEvaluations.length > 0 && (
+        <section className="prism-eval-history">
+          <h2>
+            Previous school years{" "}
+            <span className="prism-count">{otherEvaluations.length}</span>
+          </h2>
+          <p className="muted">
+            Select a prior school year to view its completed read-only evaluation.
+          </p>
+          <div className="prism-history-cards">
+            {otherEvaluations.map((ev) => {
+              const evYear =
+                ev.academicYear ?? parseSchoolYear(ev.schoolYear ?? ev.period);
+              const avg = (
+                ev.ratings.reduce((sum, r) => sum + r, 0) / ev.ratings.length
+              ).toFixed(1);
+              return (
+                <div className="prism-history-card" key={ev.id}>
+                  <div className="prism-history-card-top">
+                    <div>
+                      <strong>{yearLabel(evYear)} Evaluation</strong>
+                      <p className="prism-muted-note">
+                        Reviewed by {ev.reviewer} · Avg {avg} / 4
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="button secondary small-button"
+                      onClick={() => setSelectedYear(evYear)}
+                    >
+                      View {yearLabel(evYear)} <ArrowRight size={13} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        )}
-        {student.evaluations.map((evaluation) => (
-          <article className="prism-panel prism-published" key={evaluation.id}>
-            <div className="prism-section-bar">
-              <div>
-                <h3>{monthLabel(evaluation.period)} evaluation</h3>
-                <p className="muted">
-                  {evaluation.reviewer} ·{" "}
-                  {new Date(evaluation.publishedAt).toLocaleDateString("en-US")}
-                </p>
-              </div>
-              <span className="prism-badge green">
-                Published · Manager{" "}
-                {(
-                  evaluation.ratings.reduce((sum, rating) => sum + rating, 0) /
-                  criteria.length
-                ).toFixed(1)}{" "}
-                / 5
-              </span>
-            </div>
-            <ScoreComparison
-              studentRatings={evaluation.selfAssessment?.ratings}
-              managerRatings={evaluation.ratings}
-            />
-            <div className="prism-published-feedback">
-              <div>
-                <h4>Strengths</h4>
-                <p>{evaluation.strengths}</p>
-              </div>
-              <div>
-                <h4>Areas for improvement</h4>
-                <p>{evaluation.improvement}</p>
-              </div>
-              <div>
-                <h4>Recommended next steps</h4>
-                <p>{evaluation.nextSteps}</p>
-              </div>
-            </div>
-            <details>
-              <summary>Project and goal context at publication</summary>
-              <p className="prism-preserve">{evaluation.accomplishments}</p>
-              <ul>
-                {evaluation.goals.map((goal, index) => (
-                  <li key={index}>
-                    {goal.title} — {goal.progress}% complete
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </article>
-        ))}
-      </section>
+        </section>
+      )}
     </>
   );
 }
@@ -1550,22 +2064,34 @@ function ScoreComparison({
   studentRatings?: (number | null)[];
   managerRatings: number[];
 }) {
+  const rows =
+    managerRatings.length >= criteria.length
+      ? coreCompetencies
+      : coreCompetencies.slice(0, managerRatings.length);
   return (
     <table className="prism-score-comparison">
-      <caption>Student and manager scores · out of 5</caption>
+      <caption>Student and manager competency alignment (1–4 scale)</caption>
       <thead>
         <tr>
-          <th scope="col">Criterion</th>
+          <th scope="col">Competency</th>
           <th scope="col">Student</th>
           <th scope="col">Manager</th>
         </tr>
       </thead>
       <tbody>
-        {criteria.map((criterion, index) => (
-          <tr key={criterion}>
-            <th scope="row">{criterion}</th>
-            <td>{studentRatings?.[index] ?? "Not recorded"}</td>
-            <td>{managerRatings[index]}</td>
+        {rows.map((comp, index) => (
+          <tr key={comp.name}>
+            <th scope="row">
+              <span className="prism-table-comp">
+                {comp.name}
+                <CompetencyInfoButton
+                  name={comp.name}
+                  description={comp.description}
+                />
+              </span>
+            </th>
+            <td>{ratingLabel(studentRatings?.[index])}</td>
+            <td>{ratingLabel(managerRatings[index])}</td>
           </tr>
         ))}
       </tbody>

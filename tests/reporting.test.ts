@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { academicYear, yearLabel } from "../src/lib/academic-year";
+import {
+  academicYear,
+  parseSchoolYear,
+  schoolYearKey,
+  yearLabel,
+} from "../src/lib/academic-year";
 import {
   expectedMonths,
   groupMetrics,
@@ -11,7 +16,11 @@ import {
   researchCsv,
   researchFields,
 } from "../src/lib/prism-reporting";
-import { createDemoData, demoSchema } from "../src/components/demo/data";
+import {
+  createDemoData,
+  demoSchema,
+  getYearEvaluationState,
+} from "../src/components/demo/data";
 describe("academic history and research projections", () => {
   it("uses August school-year boundaries and preserves unassigned legacy goals", () => {
     expect(academicYear("2026-07")).toBe(2025);
@@ -89,7 +98,7 @@ describe("academic history and research projections", () => {
     }
   });
   it("computes team comparisons, monthly breakdown, and detailed metrics", () => {
-    const students = createDemoData().students;
+    const students = createDemoData().students.slice(0, 2);
     const year = academicYear();
     const m0 = `${year}-08`;
     const m1 = `${year}-09`;
@@ -116,12 +125,24 @@ describe("academic history and research projections", () => {
           },
         ],
       },
-      [m1]: { ...Object.values(students[0].quads)[0], status: "Draft" },
+      [m1]: {
+        ...Object.values(students[0].quads)[0],
+        status: "Draft",
+        feedback: "",
+        reviews: [],
+        comments: [],
+      },
     };
     students[1].division = "Composites";
     students[1].mentor = "Taylor Chen";
     students[1].quads = {
-      [m0]: { ...Object.values(students[1].quads)[0], status: "Submitted" },
+      [m0]: {
+        ...Object.values(students[1].quads)[0],
+        status: "Submitted",
+        feedback: "",
+        reviews: [],
+        comments: [],
+      },
     };
     const expected = {
       [students[0].id]: [m0, m1],
@@ -154,5 +175,26 @@ describe("academic history and research projections", () => {
       "Jordan Ellis",
       "Taylor Chen",
     ]);
+  });
+  it("scopes performance evaluations once per school year across legacy and annual keys", () => {
+    expect(schoolYearKey(2026)).toBe("2026-2027");
+    expect(parseSchoolYear("2026-2027")).toBe(2026);
+    expect(parseSchoolYear("2026-11")).toBe(2026);
+    expect(parseSchoolYear("2027-02")).toBe(2026);
+
+    const students = createDemoData().students;
+    const curYear = academicYear();
+    const alexState = getYearEvaluationState(students[0], curYear);
+    expect(alexState.hasStarted).toBe(false);
+    expect(alexState.schoolYear).toBe(schoolYearKey(curYear));
+
+    const mayaPrev = getYearEvaluationState(students[2], curYear - 1);
+    expect(mayaPrev.publishedEvaluation?.id).toBe("maya-eval-1");
+    const mayaCur = getYearEvaluationState(students[2], curYear);
+    expect(mayaCur.publishedEvaluation).toBeUndefined();
+    expect(mayaCur.selfAssessment?.submittedAt).toBeTruthy();
+
+    const devonCur = getYearEvaluationState(students[3], curYear);
+    expect(devonCur.publishedEvaluation?.id).toBe("devon-eval-1");
   });
 });

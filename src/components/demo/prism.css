@@ -1799,3 +1799,857 @@
     width: 100%;
   }
 }
+
+/* Role Switcher Pills */
+.prism-role-pills {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #f2f4f7;
+  border: 1px solid #e1e5ea;
+  flex-wrap: wrap;
+}
+
+.prism-role-pill {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #46525d;
+  transition: background 0.15s, color 0.15s;
+}
+
+.prism-role-pill:hover {
+  background: #e6eaef;
+  color: #1f252b;
+}
+
+.prism-role-pill.active {
+  background: #bb0000;
+  color: #ffffff;
+}
+
+.prism-pill.blue {
+  background: #e7f0fb;
+  color: #1e4b78;
+}
+
+/* Horizontal Workflow Stepper */
+.prism-stepper {
+  background: #ffffff;
+  border: 1px solid #dfe4e8;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 22px;
+  box-shadow: 0 2px 4px rgba(16, 24, 32, 0.03);
+}
+
+.prism-stepper-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+}
+
+.prism-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prism-step-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prism-step-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: #edf1f5;
+  color: #4f5b66;
+  flex-shrink: 0;
+}
+
+.prism-step.current .prism-step-circle {
+  background: #bb0000;
+  color: #ffffff;
+  box-shadow: 0 0 0 3px #f8e5e5;
+}
+
+.prism-step.done .prism-step-circle {
+  background: #1f6b3d;
+  color: #ffffff;
+}
+
+.prism-step-line {
+  flex: 1;
+  height: 2px;
+  background: #e2e7ec;
+}
+
+.prism-step.done .prism-step-line {
+  background: #1f6b3d;
+}
+
+.prism-step-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.prism-step-copy strong {
+  font-size: 12px;
+  color: #242a30;
+}
+
+.prism-step-copy small {
+  font-size: 11px;
+  color: #56626c;
+}
+
+/* Student Analytics Dashboard */
+.prism-heading-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prism-student-kpi-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.prism-competence-card {
+  gap: 10px;
+}
+
+.prism-competence-wrap {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.prism-radar {
+  width: 100%;
+  max-width: 165px;
+  height: auto;
+}
+
+.prism-competence-bars {
+  display: grid;
+  gap: 7px;
+}
+
+.prism-comp-row {
+  display: grid;
+  gap: 3px;
+}
+
+.prism-comp-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #36414b;
+}
+
+.prism-comp-label b {
+  font-size: 11px;
+  color: #1f252b;
+}
+
+.prism-past-feed {
+  margin-top: 20px;
+}
+
+.prism-past-feed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.prism-inline-thread {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px 11px;
+  background: #f5f7f9;
+  border-left: 3px solid #bb0000;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #323c46;
+}
+
+.prism-inline-thread svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #bb0000;
+}
+
+.prism-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.prism-filter-pill {
+  border: 1px solid #d5dce3;
+  background: #ffffff;
+  color: #3a4550;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.prism-filter-pill:hover {
+  background: #f3f5f8;
+}
+
+.prism-filter-pill.active {
+  background: #bb0000;
+  border-color: #bb0000;
+  color: #ffffff;
+}
+
+.prism-past-card {
+  display: grid;
+  gap: 10px;
+}
+
+.prism-quad.is-missing {
+  border-color: #c22727;
+  box-shadow: 0 0 0 2px #fde8e8;
+}
+
+input.is-missing {
+  border-color: #c22727;
+  background: #fffafa;
+}
+
+/* Goal Timeline */
+.prism-goal-timeline {
+  margin: 14px 0 18px;
+  padding: 14px 16px;
+  background: #f8fafb;
+  border: 1px solid #e1e6ec;
+  border-radius: 9px;
+}
+
+.prism-goal-timeline-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.prism-timeline-track {
+  display: grid;
+  gap: 10px;
+  border-left: 2px solid #d5dde5;
+  margin-left: 6px;
+  padding-left: 14px;
+}
+
+.prism-timeline-node {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.prism-timeline-node strong {
+  display: block;
+  font-size: 12px;
+  color: #242a30;
+}
+
+.prism-timeline-node small {
+  display: block;
+  font-size: 11px;
+  color: #56626c;
+}
+
+.prism-timeline-dot {
+  position: absolute;
+  left: -20px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2f7a4d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #2f7a4d;
+}
+
+/* Interactive Visual Rating Pills */
+.prism-pill-rating-row {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf0f3;
+}
+
+.prism-pill-rating-row:last-child {
+  border-bottom: 0;
+}
+
+.prism-pill-rating-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.prism-compact-select {
+  width: auto !important;
+  min-width: 170px;
+  padding: 6px 26px 6px 10px !important;
+  font-size: 11px !important;
+}
+
+.prism-rating-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.prism-rate-pill {
+  border: 1px solid #d5dce3;
+  background: #f8fafc;
+  color: #36414b;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.prism-rate-pill:hover {
+  background: #edf1f6;
+}
+
+.prism-rate-pill.selected {
+  background: #bb0000;
+  border-color: #bb0000;
+  color: #ffffff;
+}
+
+/* Outlook Invite & Calibration Box */
+.prism-outlook-card {
+  margin-top: 22px;
+  border-left: 4px solid #2b6cb0;
+}
+
+.prism-calibration-box {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid #dce4ec;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.prism-calibration-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.prism-calibration-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.prism-calibration-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e3e8ee;
+}
+
+.prism-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Manager Roster & Admin Blockers / Rollups */
+.prism-blocker-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.prism-blocker-item {
+  padding: 13px 15px;
+  border: 1px solid #e2e6eb;
+  border-left: 3px solid #d9822b;
+  border-radius: 8px;
+  background: #fcfcfd;
+  display: grid;
+  gap: 7px;
+}
+
+.prism-blocker-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.prism-blocker-top strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prism-blocker-item p {
+  margin: 0;
+  font-size: 12px;
+  color: #36414b;
+}
+
+.prism-admin-reply {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #edf2f8;
+  font-size: 12px;
+  color: #1f3d5c;
+}
+
+.prism-inline-reply-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.prism-inline-reply-form input {
+  flex: 1 1 200px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.prism-roster-panel {
+  margin-bottom: 20px;
+}
+
+.prism-roster-panel h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prism-roster-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prism-roster-controls .prism-inline-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid #ccd1d6;
+  border-radius: 7px;
+  background: #ffffff;
+}
+
+.prism-roster-controls .prism-inline-search input {
+  border: 0;
+  padding: 8px 0;
+  outline: none;
+}
+
+.prism-roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.prism-roster-table th,
+.prism-roster-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e4e9ed;
+  vertical-align: middle;
+}
+
+.prism-roster-table thead {
+  background: #f4f6f8;
+}
+
+.prism-roster-active {
+  background: #fff9f9;
+}
+
+.prism-roster-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prism-hierarchy-bar {
+  margin-bottom: 20px;
+  padding: 18px 22px;
+}
+
+.prism-rollup-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.prism-rollup-row {
+  display: grid;
+  gap: 4px;
+}
+
+.prism-stacked-track {
+  height: 10px;
+  border-radius: 999px;
+  background: #ebeff3;
+  overflow: hidden;
+  display: flex;
+}
+
+@media (max-width: 1180px) {
+  .prism-student-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .prism-past-feed-grid {
+    grid-template-columns: 1fr;
+  }
+  .prism-role-pills {
+    display: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .prism-competence-wrap {
+    grid-template-columns: 1fr;
+  }
+  .prism-pill-rating-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .prism-compact-select {
+    width: 100% !important;
+  }
+}
+
+/* Workday-Inspired Enterprise Portal & Single-Control Ratings */
+.prism-topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.prism-topbar-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #36414b;
+}
+
+.prism-topbar-role select {
+  padding: 6px 26px 6px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid #cbd3dc;
+  background: #ffffff;
+}
+
+.prism-portal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.prism-inbox-card h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.prism-inbox-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.prism-inbox-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  border: 1px solid #e2e7ec;
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.prism-inbox-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.prism-inbox-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.prism-portal-rail {
+  display: grid;
+  gap: 16px;
+}
+
+.prism-consistency-card {
+  margin-bottom: 20px;
+}
+
+.prism-consistency-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.prism-inline-select select {
+  padding: 8px 26px 8px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid #ccd1d6;
+  background: #ffffff;
+}
+
+.prism-past-drawer {
+  margin-top: 22px;
+}
+
+.prism-past-drawer summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #242a30;
+}
+
+/* Info Popover (ⓘ) & Single Segmented Rating Control */
+.prism-criteria-list {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0 22px;
+}
+
+.prism-criterion-card {
+  padding: 15px 16px;
+  border: 1px solid #e1e6eb;
+  border-radius: 10px;
+  background: #fbfcfd;
+  display: grid;
+  gap: 11px;
+}
+
+.prism-criterion-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prism-criterion-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f252b;
+}
+
+.prism-table-comp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prism-info-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.prism-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #d0d7de;
+  background: #ffffff;
+  color: #42505d;
+  padding: 0;
+}
+
+.prism-info-btn:hover,
+.prism-info-btn:focus-visible {
+  border-color: #bb0000;
+  color: #bb0000;
+  background: #fff6f6;
+}
+
+.prism-info-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  width: 280px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #20272c;
+  color: #f4f6f8;
+  box-shadow: 0 12px 28px rgba(16, 24, 32, 0.22);
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.prism-info-popover strong {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.prism-segmented-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #eef1f5;
+}
+
+.prism-segment {
+  border: 0;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #3a4550;
+  text-align: center;
+  transition: background 0.15s, color 0.15s;
+}
+
+.prism-segment:hover {
+  background: #e1e6ec;
+}
+
+.prism-segment.selected {
+  background: #bb0000;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.prism-side-by-side-criterion {
+  display: grid;
+  gap: 8px;
+}
+
+.prism-self-score-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+@media (max-width: 1180px) {
+  .prism-portal-grid {
+    grid-template-columns: 1fr;
+  }
+  .prism-consistency-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .prism-consistency-grid,
+  .prism-segmented-bar {
+    grid-template-columns: 1fr;
+  }
+  .prism-inbox-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .prism-info-popover {
+    width: 230px;
+  }
+}
+
+.prism-eval-year-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.prism-eval-year-bar .prism-field {
+  margin: 0;
+}
+
+.prism-readonly-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: #f3f6f9;
+  border: 1px solid #dce3eb;
+  font-size: 12px;
+  color: #36414b;
+  margin: 14px 0;
+}

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createDemoData, currentPeriod } from "../../src/components/demo/data";
+import { academicYear, yearLabel } from "../../src/lib/academic-year";
 
 test("meeting demo completes all three workflows and persists across reload", async ({
   page,
@@ -84,50 +85,78 @@ test("meeting demo completes all three workflows and persists across reload", as
   ).toBeVisible();
   await page.screenshot({ path: "reports/prism-goals.png", fullPage: true });
 
+  const curYear = academicYear();
+  const curLabel = yearLabel(curYear);
+  const prevLabel = yearLabel(curYear - 1);
+
   await navigation
     .getByRole("button", { name: "Performance evaluations" })
     .click();
+  // State A: No evaluation started for current school year
+  await expect(
+    page.getByRole("heading", { name: `No evaluation started for ${curLabel}` }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: `Start ${curLabel} Evaluation` })
+    .click();
+
   const submitSelfAssessment = page.getByRole("button", {
     name: "Submit self-assessment",
   });
   await expect(submitSelfAssessment).toBeDisabled();
+  // Verify zero duplicate rating dropdowns in the evaluation form
+  await expect(page.locator(".prism-criteria-list select")).toHaveCount(0);
+  // Verify interactive info tooltip popover works on competency
   await page
-    .getByRole("combobox", { name: "Work quality", exact: true })
-    .selectOption("5");
-  await page
-    .getByRole("combobox", { name: "Technical skills", exact: true })
-    .selectOption("4");
-  await page
-    .getByRole("combobox", { name: "Communication & teamwork", exact: true })
-    .selectOption("3");
+    .getByRole("button", { name: "About Engineering Habits of Mind" })
+    .click();
+  await expect(page.getByRole("tooltip")).toContainText("systems thinking");
+
+  const seven = [
+    ["Communication", "4 - Master"],
+    ["Engineering Habits of Mind", "3 - Proficient"],
+    ["Financial Competency", "2 - Developing"],
+    ["Leadership", "3 - Proficient"],
+    ["Teamwork", "4 - Master"],
+    ["Multi-Disciplinary Problem-Solving", "3 - Proficient"],
+  ] as const;
+  for (const [criterion, choice] of seven) {
+    await page
+      .getByRole("radiogroup", { name: criterion, exact: true })
+      .getByRole("radio", { name: choice, exact: true })
+      .click();
+  }
   await expect(submitSelfAssessment).toBeDisabled();
   await page
-    .getByRole("combobox", { name: "Initiative & reliability", exact: true })
-    .selectOption("4");
+    .getByRole("radiogroup", { name: "Project Management", exact: true })
+    .getByRole("radio", { name: "3 - Proficient", exact: true })
+    .click();
   await page.reload();
   await navigation
     .getByRole("button", { name: "Performance evaluations" })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Work quality", exact: true }),
-  ).toHaveValue("5");
+    page
+      .getByRole("radiogroup", { name: "Communication", exact: true })
+      .getByRole("radio", { name: "4 - Master", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
   await page.getByLabel("View as").selectOption("staff");
   await expect(
     page.getByRole("button", { name: "Publish evaluation" }),
   ).toBeDisabled();
-  await expect(page.getByRole("table")).toHaveCount(0);
   await page.getByLabel("View as").selectOption("student");
   await submitSelfAssessment.click();
   await expect(page.getByRole("status")).toContainText(
     "Self-assessment submitted",
   );
+  // Submitted self-eval locks student from editing again in the same school year
+  await expect(submitSelfAssessment).toHaveCount(0);
+
   await page.getByLabel("View as").selectOption("staff");
   await page
-    .getByRole("combobox", { name: "Work quality", exact: true })
-    .selectOption("4");
-  await expect(
-    page.getByRole("row", { name: "Work quality 5 4", exact: true }),
-  ).toBeVisible();
+    .getByRole("radiogroup", { name: "Communication", exact: true })
+    .getByRole("radio", { name: "3 - Proficient", exact: true })
+    .click();
   await page
     .getByRole("textbox", { name: "Strengths", exact: true })
     .fill("Clear measurement records and a repeatable process.");
@@ -152,16 +181,27 @@ test("meeting demo completes all three workflows and persists across reload", as
   ).toHaveValue("Clear measurement records and a repeatable process.");
   await page.getByRole("button", { name: "Publish evaluation" }).click();
   await expect(page.getByRole("status")).toContainText("Evaluation published");
+  // Once published, manager form is replaced by read-only summary + Outlook invite
+  await expect(
+    page.getByRole("button", { name: "Publish evaluation" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Generate Outlook Meeting Invite" })
+    .click();
+  await expect(page.getByRole("status")).toContainText("Outlook 1-on-1 invite");
+
   await page.getByLabel("View as").selectOption("student");
   await expect(
-    page.getByRole("row", { name: "Work quality 5 4", exact: true }),
+    page.getByText(
+      `This ${curLabel} evaluation is finalized and read-only.`,
+      { exact: false },
+    ),
   ).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Work quality", exact: true })
-    .selectOption("2");
-  await submitSelfAssessment.click();
+  await expect(submitSelfAssessment).toHaveCount(0);
   await expect(
-    page.getByRole("row", { name: "Work quality 5 4", exact: true }),
+    page.getByRole("row", {
+      name: /Communication.*4 - Master.*3 - Proficient/,
+    }),
   ).toBeVisible();
   await expect(
     page.getByText("Clear measurement records and a repeatable process.", {
@@ -190,16 +230,27 @@ test("meeting demo completes all three workflows and persists across reload", as
       exact: true,
     }),
   ).toBeVisible();
+  // Historical school year without evaluation shows read-only empty state
+  await page.getByLabel("Academic year").selectOption(String(curYear - 1));
+  await expect(
+    page.getByRole("heading", { name: `No evaluation recorded for ${prevLabel}` }),
+  ).toBeVisible();
+  await page.getByLabel("Academic year").selectOption(String(curYear));
+
+  // Maya has a historical evaluation from the previous school year
+  await page.getByLabel("Student profile").selectOption("maya");
+  await page.getByRole("button", { name: `View ${prevLabel}` }).click();
+  await expect(
+    page.getByText(`This ${prevLabel} evaluation is finalized and read-only.`, {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByLabel("Academic year").selectOption(String(curYear));
+
   await page.getByLabel("Student profile").selectOption("sam");
   await expect(
-    page.getByRole("combobox", { name: "Work quality", exact: true }),
-  ).toHaveValue("");
-  await page.getByLabel("Student profile").selectOption("alex");
-  await page.getByLabel("Review month").fill("2027-01");
-  await expect(
-    page.getByRole("combobox", { name: "Work quality", exact: true }),
-  ).toHaveValue("");
-  await page.getByLabel("Student profile").selectOption("sam");
+    page.getByRole("heading", { name: `No evaluation started for ${curLabel}` }),
+  ).toBeVisible();
   await expect(
     page.getByText("Clear measurement records and a repeatable process.", {
       exact: true,
@@ -219,7 +270,7 @@ test("meeting demo completes all three workflows and persists across reload", as
     .getByRole("button", { name: "Performance evaluations" })
     .click();
   await expect(
-    page.getByText("No evaluations published yet.", { exact: false }),
+    page.getByRole("heading", { name: `No evaluation started for ${curLabel}` }),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -310,8 +361,10 @@ test("older saved reviews load without student scores", async ({ page }) => {
     page.getByRole("cell", { name: "Not recorded", exact: true }),
   ).toHaveCount(4);
   await expect(
-    page.getByRole("combobox", { name: "Work quality", exact: true }),
-  ).toHaveValue("");
+    page
+      .getByRole("radiogroup", { name: "Communication", exact: true })
+      .getByRole("radio", { checked: true }),
+  ).toHaveCount(0);
 });
 
 test("invalid stored data offers recovery instead of crashing", async ({

@@ -13,6 +13,24 @@ export function academicYear(period?: string) {
 }
 export const yearLabel = (year?: number | null) =>
   year == null ? "Academic year unassigned" : `${year}–${year + 1}`;
+export const schoolYearKey = (year: number) => `${year}-${year + 1}`;
+export function parseSchoolYear(key: string): number {
+  if (/^\d{4}-\d{4}$/.test(key)) return Number(key.slice(0, 4));
+  if (/^\d{4}$/.test(key)) return Number(key);
+  return academicYear(key);
+}
+export function defaultPeriodForYear(year: number) {
+  const current = academicYear();
+  if (year === current) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(new Date());
+    return `${parts.find((p) => p.type === "year")!.value}-${parts.find((p) => p.type === "month")!.value}`;
+  }
+  return `${year}-08`;
+}
 export const inYear = (period: string, year: number) =>
   academicYear(period) === year;
 export function yearOptions(values: (number | null | undefined)[] = []) {

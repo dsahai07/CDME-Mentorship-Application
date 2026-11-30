@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { Actor } from "@/lib/policy";
 import { AppError, Conflict, Forbidden, NotFound } from "@/lib/errors";
 import { blankQuad, type Student, type Goal } from "@/components/demo/data";
-import { academicYear } from "@/lib/academic-year";
+import { parseSchoolYear, schoolYearKey, yearLabel } from "@/lib/academic-year";
 import { researchRows, researchCsv } from "@/lib/prism-reporting";
 import { activeWhere } from "@/modules/reflections/repo";
 import { developmentRepo, developmentTransaction } from "./repo";
@@ -314,20 +314,47 @@ export async function saveDevelopment(
       // Manager drafts are never sent to students; retain them on the server.
       if (Object.keys(next.evaluationDrafts).length) throw new Forbidden();
       next.evaluationDrafts = previous.evaluationDrafts;
+      const seenYears = new Set<number>();
       for (const [period, assessment] of Object.entries(next.selfAssessments)) {
+        const yr = parseSchoolYear(period);
+        if (seenYears.has(yr))
+          throw new AppError(
+            `Only one self-evaluation is allowed per school year (${yearLabel(yr)}).`,
+          );
+        seenYears.add(yr);
         const old = previous.selfAssessments[period];
-        if (assessment.submittedAt && !same(assessment, old))
-          assessment.submittedAt = now;
+        if (!same(assessment, old)) {
+          if (
+            previous.evaluations.some(
+              (e) =>
+                (e.academicYear ?? parseSchoolYear(e.schoolYear ?? e.period)) ===
+                yr,
+            )
+          )
+            throw new AppError(
+              `An evaluation has already been completed for ${yearLabel(yr)}.`,
+            );
+          if (old?.submittedAt)
+            throw new Forbidden(
+              "Your self-assessment for this school year has already been submitted.",
+            );
+          assessment.schoolYear = schoolYearKey(yr);
+          if (assessment.submittedAt) assessment.submittedAt = now;
+        }
       }
       for (const period of Object.keys(previous.selfAssessments))
         if (!next.selfAssessments[period]) throw new Forbidden();
     } else {
       assertUnchanged(next.selfAssessments, previous.selfAssessments);
-      for (const e of previous.evaluations)
+      for (const e of previous.evaluations) {
+        const current = next.evaluations.find((n) => n.id === e.id);
         assertUnchanged(
-          next.evaluations.find((n) => n.id === e.id),
-          e,
+          current
+            ? { ...current, outlookMeeting: undefined, calibration: undefined }
+            : undefined,
+          { ...e, outlookMeeting: undefined, calibration: undefined },
         );
+      }
       const added = next.evaluations.filter(
         (e) => !previous.evaluations.some((p) => p.id === e.id),
       );
@@ -338,7 +365,23 @@ export async function saveDevelopment(
       )
         throw new Forbidden();
       for (const e of added) {
-        const assessment = previous.selfAssessments[e.period];
+        const yr = e.academicYear ?? parseSchoolYear(e.schoolYear ?? e.period);
+        if (
+          previous.evaluations.some(
+            (p) =>
+              (p.academicYear ?? parseSchoolYear(p.schoolYear ?? p.period)) ===
+              yr,
+          )
+        )
+          throw new AppError(
+            `Only one performance evaluation is allowed per school year (${yearLabel(yr)}).`,
+          );
+        const assessment =
+          previous.selfAssessments[e.schoolYear ?? schoolYearKey(yr)] ??
+          previous.selfAssessments[e.period] ??
+          Object.entries(previous.selfAssessments).find(
+            ([k, a]) => parseSchoolYear(k) === yr && Boolean(a.submittedAt),
+          )?.[1];
         if (
           !assessment?.submittedAt ||
           assessment.ratings.some((r) => r == null)
@@ -353,7 +396,8 @@ export async function saveDevelopment(
           submittedAt: assessment.submittedAt,
           comments: assessment.comments,
         };
-        e.academicYear = academicYear(e.period);
+        e.academicYear = yr;
+        e.schoolYear = schoolYearKey(yr);
         e.publishedAt = now;
         e.reviewer = actor.name;
         e.reviews = [];

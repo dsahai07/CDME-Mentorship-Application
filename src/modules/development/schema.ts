@@ -3,15 +3,16 @@ import {
   draftSchema,
   evaluationSchema,
   goalSchema,
+  schoolYearPeriod,
   selfAssessmentSchema,
 } from "@/components/demo/data";
 export const developmentSchema = z.object({
   goals: z.array(goalSchema).max(500).default([]),
   selfAssessments: z
-    .record(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), selfAssessmentSchema)
+    .record(schoolYearPeriod, selfAssessmentSchema)
     .default({}),
   evaluationDrafts: z
-    .record(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), draftSchema)
+    .record(schoolYearPeriod, draftSchema)
     .default({}),
   evaluations: z.array(evaluationSchema).max(500).default([]),
 });

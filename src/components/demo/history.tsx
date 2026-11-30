@@ -2,7 +2,7 @@
 "use client";
 import { useState } from "react";
 import type { Goal, Student } from "./data";
-import { criteria, currentPeriod, monthLabel } from "./data";
+import { criteria, currentPeriod, monthLabel, sevenCriteria } from "./data";
 import {
   academicYear,
   inYear,
@@ -277,8 +277,8 @@ export function HistoricalDetail({
               Submission date:{" "}
               {q.submittedAt
                 ? new Date(q.submittedAt).toLocaleString("en-US", {
-                    timeZone: "America/New_York",
-                  })
+                  timeZone: "America/New_York",
+                })
                 : "Not recorded"}
             </p>
           </div>
@@ -521,18 +521,18 @@ export function HistoricalData({
     );
   const yearQuads = student
     ? Object.entries(student.quads)
-        .filter(([month]) => inYear(month, year))
-        .sort(([a], [b]) => b.localeCompare(a))
+      .filter(([month]) => inYear(month, year))
+      .sort(([a], [b]) => b.localeCompare(a))
     : [];
   const yearGoals = student
     ? student.goals.filter((g) =>
-        year === 0 ? g.academicYear == null : g.academicYear === year,
-      )
+      year === 0 ? g.academicYear == null : g.academicYear === year,
+    )
     : [];
   const yearEvals = student
     ? student.evaluations.filter(
-        (e) => (e.academicYear ?? academicYear(e.period)) === year,
-      )
+      (e) => (e.academicYear ?? academicYear(e.period)) === year,
+    )
     : [];
   return (
     <>
@@ -941,15 +941,23 @@ export function ManagementOverview({
   students,
   expected,
   studentLinkBase,
+  onAddAdminNote,
 }: {
   students: Student[];
   expected?: Record<string, string[]>;
   studentLinkBase?: string;
+  onAddAdminNote?: (studentId: string, month: string, note: string) => void;
 }) {
   const [team, setTeam] = useState("");
   const [year, setYear] = useState(academicYear);
   const [manager, setManager] = useState("");
   const [studentQuery, setStudentQuery] = useState("");
+  const [replyTarget, setReplyTarget] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [localAdminNotes, setLocalAdminNotes] = useState<
+    Record<string, { author: string; at: string; text: string }[]>
+  >({});
+
   const expectedMap =
     expected ??
     Object.fromEntries(
@@ -964,6 +972,29 @@ export function ManagementOverview({
   const monthly = monthlyBreakdown(group, year, expectedMap);
   const teams = teamComparison(students, year, expectedMap, manager);
   const managers = managerComparison(group, year, expectedMap);
+  const allTeamNames = [
+    ...new Set(students.flatMap((s) => s.division.split(" · "))),
+  ]
+    .filter(Boolean)
+    .sort();
+  const availableManagers = [
+    ...new Set(
+      students
+        .filter((s) => !team || s.division.split(" · ").includes(team))
+        .flatMap((s) => s.mentor.split(" · ")),
+    ),
+  ]
+    .filter(Boolean)
+    .sort();
+  const allManagerNames = [
+    ...new Set([
+      ...availableManagers,
+      ...students.flatMap((s) => s.mentor.split(" · ")),
+    ]),
+  ]
+    .filter(Boolean)
+    .sort();
+
   const visibleRows = group.filter((s) => {
     const q = studentQuery.trim().toLowerCase();
     return (
@@ -974,6 +1005,121 @@ export function ManagementOverview({
     );
   });
   const maxExpected = Math.max(1, ...monthly.map((m) => m.expected));
+
+  // Competence rollup across the 7 core criteria (1-4 scale)
+  const competenceRollup = sevenCriteria.map((criterion, idx) => {
+    const counts = { novice: 0, developing: 0, proficient: 0, master: 0 };
+    for (const s of group) {
+      const evalInYear = s.evaluations.find(
+        (e) => (e.academicYear ?? academicYear(e.period)) === year,
+      );
+      const score = evalInYear
+        ? evalInYear.ratings[idx]
+        : s.competenceBaseline?.[idx];
+      if (!score) continue;
+      if (score <= 1) counts.novice++;
+      else if (score === 2) counts.developing++;
+      else if (score === 3) counts.proficient++;
+      else counts.master++;
+    }
+    const total =
+      counts.novice + counts.developing + counts.proficient + counts.master;
+    return { criterion, ...counts, total };
+  });
+
+  // Operational blockers feed ("Need help with" / challenges)
+  const blockers = group
+    .flatMap((s) =>
+      Object.entries(s.quads)
+        .filter(([month]) => inYear(month, year))
+        .map(([month, q]) => ({
+          key: `${s.id}:${month}`,
+          student: s,
+          month,
+          quad: q,
+        })),
+    )
+    .filter(
+      (b) =>
+        b.quad.challenges.trim() &&
+        !b.quad.challenges.toLowerCase().includes("no active blockers"),
+    )
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .slice(0, 8);
+
+  // HR & Continuation Roster
+  const hrRows = group.flatMap((s) =>
+    s.evaluations
+      .filter((e) => (e.academicYear ?? academicYear(e.period)) === year)
+      .map((e) => {
+        const avg = (
+          e.ratings.reduce((sum, n) => sum + n, 0) / e.ratings.length
+        ).toFixed(1);
+        const managerSigned = Boolean(e.calibration?.managerSigned);
+        const studentSigned = Boolean(e.calibration?.studentSigned);
+        const dualSigned = managerSigned && studentSigned;
+        const continuation = dualSigned
+          ? e.calibration?.continueNextSemester
+            ? "Continuing Next Semester"
+            : "Completing Term"
+          : "Pending Dual Sign-Off";
+        return {
+          id: e.id,
+          studentName: s.name,
+          team: s.division || "—",
+          mentor: s.mentor || "—",
+          period: monthLabel(e.period),
+          avgScore: avg,
+          managerSigned,
+          studentSigned,
+          dualSigned,
+          continuation,
+          notes: e.calibration?.continuationNotes || "",
+        };
+      }),
+  );
+
+  function exportHrCsv() {
+    const headers = [
+      "Student",
+      "CDME Team",
+      "Manager",
+      "Period",
+      "Avg Score",
+      "Manager Signed",
+      "Student Signed",
+      "Continuation Status",
+      "Notes",
+    ];
+    const q = (v: string | boolean) =>
+      `"${String(v).replace(/"/g, '""')}"`;
+    const csv = [
+      headers.map(q).join(","),
+      ...hrRows.map((r) =>
+        [
+          r.studentName,
+          r.team,
+          r.mentor,
+          r.period,
+          r.avgScore,
+          r.managerSigned ? "Yes" : "No",
+          r.studentSigned ? "Yes" : "No",
+          r.continuation,
+          r.notes,
+        ]
+          .map(q)
+          .join(","),
+      ),
+    ].join("\r\n");
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cdme-hr-continuation-${yearLabel(year)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   return (
     <>
@@ -989,7 +1135,7 @@ export function ManagementOverview({
         </div>
       </div>
 
-      {/* Overall team filter placed first as requested */}
+      {/* Single Cascading Filter Bar */}
       <div className="prism-context">
         <label>
           CDME team
@@ -999,12 +1145,9 @@ export function ManagementOverview({
             onChange={(e) => setTeam(e.target.value)}
           >
             <option value="">All teams</option>
-            {[...new Set(students.flatMap((s) => s.division.split(" · ")))]
-              .filter(Boolean)
-              .sort()
-              .map((t) => (
-                <option key={t}>{t}</option>
-              ))}
+            {allTeamNames.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
           </select>
         </label>
         <YearSelect
@@ -1028,8 +1171,12 @@ export function ManagementOverview({
             onChange={(e) => setManager(e.target.value)}
           >
             <option value="">All managers</option>
-            {[...new Set(students.flatMap((s) => s.mentor.split(" · ")))]
-              .filter(Boolean)
+            {[
+              ...new Set([
+                ...(team ? availableManagers : allManagerNames),
+                ...(manager ? [manager] : []),
+              ]),
+            ]
               .sort()
               .map((m) => (
                 <option key={m}>{m}</option>
@@ -1323,6 +1470,189 @@ export function ManagementOverview({
         </section>
       </div>
 
+      {/* Competence Rollup (7 Criteria) & Operational Blockers Feed */}
+      <div className="prism-charts-grid">
+        <section className="prism-panel">
+          <div className="prism-review-card-head">
+            <div>
+              <span className="eyebrow">COMPETENCE &amp; GOAL ROLLUPS</span>
+              <h2>7-Criteria Competence Distribution</h2>
+            </div>
+            <div className="prism-chart-legend">
+              <span>
+                <i style={{ background: "#94a3b8" }} /> Novice
+              </span>
+              <span>
+                <i style={{ background: "#d9822b" }} /> Developing
+              </span>
+              <span>
+                <i style={{ background: "#3b6ea5" }} /> Proficient
+              </span>
+              <span>
+                <i style={{ background: "#2f7a4d" }} /> Master
+              </span>
+            </div>
+          </div>
+          <div className="prism-rollup-list">
+            {competenceRollup.map((item) => {
+              const t = Math.max(1, item.total);
+              return (
+                <div className="prism-rollup-row" key={item.criterion}>
+                  <div className="prism-comp-label">
+                    <span>{item.criterion}</span>
+                    <small className="prism-muted-note">
+                      {item.total} {item.total === 1 ? "record" : "records"}
+                    </small>
+                  </div>
+                  <div className="prism-stacked-track">
+                    {item.novice > 0 && (
+                      <div
+                        style={{
+                          width: `${(item.novice / t) * 100}%`,
+                          background: "#94a3b8",
+                        }}
+                        title={`Novice: ${item.novice}`}
+                      />
+                    )}
+                    {item.developing > 0 && (
+                      <div
+                        style={{
+                          width: `${(item.developing / t) * 100}%`,
+                          background: "#d9822b",
+                        }}
+                        title={`Developing: ${item.developing}`}
+                      />
+                    )}
+                    {item.proficient > 0 && (
+                      <div
+                        style={{
+                          width: `${(item.proficient / t) * 100}%`,
+                          background: "#3b6ea5",
+                        }}
+                        title={`Proficient: ${item.proficient}`}
+                      />
+                    )}
+                    {item.master > 0 && (
+                      <div
+                        style={{
+                          width: `${(item.master / t) * 100}%`,
+                          background: "#2f7a4d",
+                        }}
+                        title={`Master: ${item.master}`}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="prism-panel">
+          <div className="prism-review-card-head">
+            <div>
+              <span className="eyebrow">OPERATIONAL BLOCKERS FEED</span>
+              <h2>Recent &ldquo;Need help with&rdquo; Entries</h2>
+            </div>
+            <span className="prism-pill amber">{blockers.length} flagged</span>
+          </div>
+          {blockers.length ? (
+            <div className="prism-blocker-list">
+              {blockers.map((b) => {
+                const notes = [
+                  ...(b.quad.adminNotes ?? []),
+                  ...(localAdminNotes[b.key] ?? []),
+                ];
+                const isReplying = replyTarget === b.key;
+                return (
+                  <div className="prism-blocker-item" key={b.key}>
+                    <div className="prism-blocker-top">
+                      <strong>
+                        {b.student.name} · {monthLabel(b.month)}
+                      </strong>
+                      <span className="prism-pill">
+                        {b.student.division || "CDME"}
+                      </span>
+                    </div>
+                    <p>{b.quad.challenges}</p>
+                    {notes.map((n, i) => (
+                      <div className="prism-admin-reply" key={i}>
+                        <strong>{n.author}:</strong> {n.text}
+                      </div>
+                    ))}
+                    {isReplying ? (
+                      <form
+                        className="prism-inline-reply-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!replyDraft.trim()) return;
+                          if (onAddAdminNote) {
+                            onAddAdminNote(
+                              b.student.id,
+                              b.month,
+                              replyDraft.trim(),
+                            );
+                          } else {
+                            setLocalAdminNotes((prev) => ({
+                              ...prev,
+                              [b.key]: [
+                                ...(prev[b.key] ?? []),
+                                {
+                                  author: "Management Admin",
+                                  at: new Date().toISOString(),
+                                  text: replyDraft.trim(),
+                                },
+                              ],
+                            }));
+                          }
+                          setReplyDraft("");
+                          setReplyTarget(null);
+                        }}
+                      >
+                        <input
+                          aria-label={`Admin note for ${b.student.name}`}
+                          placeholder="Add facility or admin intervention note…"
+                          value={replyDraft}
+                          onChange={(e) => setReplyDraft(e.target.value)}
+                        />
+                        <button type="submit" className="button small-button">
+                          Save note
+                        </button>
+                        <button
+                          type="button"
+                          className="button secondary small-button"
+                          onClick={() => {
+                            setReplyTarget(null);
+                            setReplyDraft("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        className="button secondary small-button"
+                        onClick={() => {
+                          setReplyTarget(b.key);
+                          setReplyDraft("");
+                        }}
+                      >
+                        Add Admin Note
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="prism-muted-note">
+              No active blockers flagged for this selection.
+            </p>
+          )}
+        </section>
+      </div>
+
       {/* Manager Review Load */}
       {managers.length > 0 && (
         <section className="prism-panel prism-manager-section">
@@ -1367,6 +1697,73 @@ export function ManagementOverview({
           </div>
         </section>
       )}
+
+      {/* HR & Continuation Export Table */}
+      <section className="prism-panel prism-student-breakdown">
+        <div className="prism-review-card-head">
+          <div>
+            <span className="eyebrow">HR &amp; CONTINUATION ROSTER</span>
+            <h2>Finalized Evaluations &amp; Semester Continuation</h2>
+          </div>
+          <button
+            type="button"
+            className="button"
+            disabled={hrRows.length === 0}
+            onClick={exportHrCsv}
+          >
+            Export HR Continuation Roster (CSV)
+          </button>
+        </div>
+        {hrRows.length ? (
+          <div className="prism-table-scroll">
+            <table className="prism-score-comparison">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>CDME Team</th>
+                  <th>Period</th>
+                  <th>Avg Score</th>
+                  <th>Dual Signatures</th>
+                  <th>Continuation Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hrRows.map((r) => (
+                  <tr key={r.id}>
+                    <th>{r.studentName}</th>
+                    <td>{r.team}</td>
+                    <td>{r.period}</td>
+                    <td>{r.avgScore} / 5</td>
+                    <td>
+                      <span
+                        className={`prism-pill ${r.dualSigned ? "green" : "amber"}`}
+                      >
+                        {r.dualSigned
+                          ? "Manager & Student Signed"
+                          : "Awaiting Co-Sign"}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`prism-pill ${r.continuation === "Continuing Next Semester"
+                          ? "green"
+                          : "amber"
+                          }`}
+                      >
+                        {r.continuation}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="prism-muted-note">
+            No published evaluations recorded in this academic year yet.
+          </p>
+        )}
+      </section>
 
       {/* Detailed Student Table */}
       <section className="prism-panel prism-student-breakdown">

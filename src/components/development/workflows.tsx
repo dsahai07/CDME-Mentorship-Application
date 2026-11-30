@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Student } from "@/components/demo/data";
-import { currentPeriod } from "@/components/demo/data";
 import { Goals, Evaluations } from "@/components/demo/prism-demo";
 import { save } from "@/modules/development/actions";
 
@@ -17,7 +16,6 @@ export function DevelopmentWorkflows({
   feature: "goals" | "evaluations";
 }) {
   const [student, setStudent] = useState(initial);
-  const [period, setPeriod] = useState(currentPeriod);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("All changes saved");
@@ -161,25 +159,12 @@ export function DevelopmentWorkflows({
           updateStudent={updateStudent}
         />
       ) : (
-        <>
-          <label className="prism-field">
-            Review month
-            <input
-              type="month"
-              value={period}
-              onChange={(e) => {
-                if (e.target.value) setPeriod(e.target.value);
-              }}
-            />
-          </label>
-          <Evaluations
-            student={student}
-            period={period}
-            role={role}
-            notify={setNotice}
-            updateStudent={updateStudent}
-          />
-        </>
+        <Evaluations
+          student={student}
+          role={role}
+          notify={setNotice}
+          updateStudent={updateStudent}
+        />
       )}
     </div>
   );
