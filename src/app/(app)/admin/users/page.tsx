@@ -17,6 +17,8 @@ const fields: FormField[] = [
       { value: "STUDENT", label: "Student" },
       { value: "MANAGER", label: "Manager" },
       { value: "ADMIN", label: "Administrator" },
+      { value: "MANAGEMENT_ADMIN", label: "Management Admin (viewer)" },
+      { value: "RESEARCHER", label: "Researcher (anonymized viewer)" },
     ],
   },
   {

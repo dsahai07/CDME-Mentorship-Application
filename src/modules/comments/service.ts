@@ -16,6 +16,8 @@ export async function listForReflection(actor: Actor, id: string, page = 1) {
   );
 }
 export async function add(actor: Actor, input: unknown) {
+  if (["MANAGEMENT_ADMIN", "RESEARCHER"].includes(actor.role))
+    throw new Forbidden();
   const data = commentSchema.parse(input);
   const r = await get(actor, data.reflectionId);
   if (r.status !== "SUBMITTED")
@@ -51,6 +53,8 @@ export async function add(actor: Actor, input: unknown) {
   ]);
 }
 export async function edit(actor: Actor, input: unknown) {
+  if (["MANAGEMENT_ADMIN", "RESEARCHER"].includes(actor.role))
+    throw new Forbidden();
   const data = editSchema.parse(input);
   const row = await repo.getComment(data.id);
   if (!row || row.deletedAt) throw new NotFound();

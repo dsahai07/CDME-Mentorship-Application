@@ -64,8 +64,9 @@ test("meeting demo completes all three workflows and persists across reload", as
   });
   await goal.getByRole("slider").fill("100");
   await goal
-    .getByLabel("Progress notes")
+    .getByLabel("New progress note")
     .fill("Guide reviewed and published to the team.");
+  await goal.getByRole("button", { name: "Save progress note" }).click();
   await expect(goal.getByText("Completed", { exact: true })).toBeVisible();
   await page.reload();
   await navigation.getByRole("button", { name: "Goal setting" }).click();
@@ -76,9 +77,11 @@ test("meeting demo completes all three workflows and persists across reload", as
     }),
   });
   await expect(goal.getByRole("slider")).toHaveValue("100");
-  await expect(goal.getByLabel("Progress notes")).toHaveValue(
-    "Guide reviewed and published to the team.",
-  );
+  await expect(
+    goal.getByText("Guide reviewed and published to the team.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.screenshot({ path: "reports/prism-goals.png", fullPage: true });
 
   await navigation

@@ -16,17 +16,38 @@ The previous startup failure was a database connection error on the sign-in page
 
 1. **Overview:** introduce PRISM's three core workflows. Alex Rivera and Sam Patel are fictional student profiles.
 2. **Quad charts:** update objectives, accomplishments, next steps, and challenges. Submit the chart. Switch **View as** to **Staff / mentor**, add feedback, and mark it reviewed.
-3. **Goal setting:** create a SMART goal with a measurable outcome, attainable plan, relevance, and target date. Update its progress and notes. Staff and students share this view.
+3. **Goal setting:** create a SMART goal with a measurable outcome, attainable plan, relevance, and target date. Update its progress and notes. Students create goals and add dated progress notes; managers review goals.
 4. **Performance evaluations:** in the student view, score all four criteria from 1–5 and submit the self-assessment before the meeting. Switch to **Staff / mentor**, enter manager scores, and compare both sets side by side during the meeting. Add strengths, improvement areas, and agreed next steps, then publish the review. Published reviews preserve both sets of scores, project accomplishments, and goal progress. Changing a student score requires resubmission and keeps previously published reviews intact.
 5. Refresh to demonstrate persistence. **Export demo data** downloads a JSON copy. **Reset demo** restores the examples after confirmation.
 
-Quad charts are organized by student and month. Goals carry across months; published evaluations form a history. Changes are stored in this browser's local storage and are not shared across computers. Use fictional information only: the role selector simulates perspectives and is not authentication. OSU SSO, shared goal/evaluation storage, and hosting at `cdme.osu.edu` require a later integration with university IT. The existing authenticated application is still available at `/sign-in` with its setup below.
+Quad charts are organized by student and month. Goals carry across months; published evaluations form a history. Changes are stored in this browser's local storage and are not shared across computers. Use fictional information only: the role selector simulates perspectives and is not authentication. The signed-in application stores goals, progress photos, and evaluations in PostgreSQL. University SSO and hosting at `cdme.osu.edu` still require university configuration. The existing authenticated application is still available at `/sign-in` with its setup below.
 
 ```powershell
 npm.cmd run test:demo
 ```
 
 This starts or reuses the local app and tests the three workflows, reload persistence, profile isolation, export/reset, mobile layout, accessibility, and storage failure recovery. Install the test browser once if needed: `pnpm.cmd exec playwright install chromium`.
+
+## Viewer roles and academic history
+
+Both the meeting demo and the signed-in application include **Historical Data**. Student history is limited to the signed-in student; Student Managers use current active assignments; Management Admins have organization-wide read access; Researchers receive only anonymized projections. Management Admin is separate from the existing system Administrator role and cannot edit submissions, leave feedback, or administer users.
+
+- Management Admin dashboards filter by academic year, CDME team, and current manager. The same cohort drives Quad Chart submitted/expected counts and percentages, goal progress, and published evaluation counts. Expected charts cover opened monthly periods, through the present month, since the earlier of account creation or the first recorded Quad Chart. There is no separate enrollment calendar in the MVP. Demo expectations cover August through the selected year's elapsed months.
+- School years run August 1 through July 31 and display as **2026?2027**. A goal's year is stored independently of its deadline. Older browser goals with no reliable year remain under **Academic year unassigned**, including in anonymized research exports.
+- Historical details are read-only, with original content on the left and dated reviews/progress on the right. No evaluation from another year is substituted. Original Quad Chart submissions, original goal fields, and published student self-ratings are preserved. Manager and Administrator reviews are separate records. Missing approval evidence displays **No review recorded**; comments do not approve records.
+- Progress notes are append-only, dated entries with up to three PNG/JPEG/WebP images, each up to 500 KB. Images can be previewed and removed before saving and enlarged afterward. In the signed-in app, image data is stored in the student's versioned database record and returned only after a scope check; there are no public photo URLs. The student development aggregate is limited to 10 MB. Browser demo storage remains subject to browser quota and shows a warning on save failure.
+- Research preview and CSV use one allowlist and the same year/feature query. They exclude student/record IDs, names, emails, OSU identifiers, team/manager labels, all free text, comments, dates of birth, and image data/links. Direct identifiable record routes and development mutations reject the Researcher role. These projections remove direct identifiers; they are not a formal statistical disclosure-control system.
+
+Apply the migration and regenerate Prisma when upgrading another installation:
+
+```powershell
+npm.cmd run db:generate
+npm.cmd run db:deploy
+```
+
+Restart any running development server before generating Prisma on Windows, since its database engine DLL may be locked. The repeatable development seed adds **Drew Morgan** (Management Admin) and **Robin Lee** (Researcher). Assign real viewer roles through **Administration ? Users**. Goals and evaluations are available in the signed-in sidebar; researchers land directly in Historical Data.
+
+The added tests cover the five requested walkthroughs, server scope checks and revoked assignments, immutable originals, private photo persistence, legacy goals, empty years, and research preview/export parity. Run `npm.cmd test`, `npm.cmd run test:demo`, and `npm.cmd run test:browser` with the seeded local app running for the signed-in browser suite.
 
 ## Connected mentorship application
 
@@ -176,4 +197,4 @@ Use any Node host plus PostgreSQL. Set real environment variables, run `prisma g
 
 The pre-rebuild source, uncommitted editor changes, scripts, tests, SQLite database, configuration, and README were preserved under `.legacy/pre-plan` before the rebuild. This private folder is git-ignored. The new PostgreSQL schema has a separate migration baseline; SQLite migrations must not be applied to it. Historical production data should be imported from a reviewed export instead of treating the fictional demo seed as a migration.
 
-The meeting demo adds goal setting and performance evaluations in browser storage. Connecting those workflows to the authenticated database application is a future integration. Meeting notes, action items, file uploads, rich text, analytics, and PDF exports remain outside this MVP.
+The meeting demo remains a separate fictional browser-storage workspace. Its existing goals and notes stay in place; they are not automatically imported into authenticated student accounts. The connected application stores goals, progress photos, and evaluations in PostgreSQL. Rich text and PDF exports remain outside this MVP.

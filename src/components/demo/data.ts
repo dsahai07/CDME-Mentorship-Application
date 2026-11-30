@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { academicYear } from "@/lib/academic-year";
 
 export const STORAGE_KEY = "cdme-prism-demo-v1";
 export const quadFields = [
@@ -32,17 +33,65 @@ export const criteria = [
 const text = z.string().max(10000);
 const date = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+export const reviewSchema = z.object({
+  reviewer: text,
+  role: z.enum(["Manager", "Admin"]),
+  at: z.iso.datetime(),
+  status: z.enum(["Approved", "Follow-up"]),
+  comment: text.default(""),
+});
+export const photoSchema = z.object({
+  id: z.string(),
+  name: z.string().max(200),
+  data: z
+    .string()
+    .max(700000)
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/),
+});
+export const noteSchema = z.object({
+  id: z.string(),
+  at: z.iso.datetime(),
+  text,
+  photos: z.array(photoSchema).max(3).default([]),
+});
+const goalOriginalSchema = z.object({
+  title: text,
+  measure: text,
+  attainable: text,
+  relevant: text,
+  due: date,
+  milestones: text.optional(),
+  academicYear: z.number().int().min(2000).max(2100).nullable().optional(),
+});
 const quadSchema = z.object({
   project: text,
   objectives: text,
+  learned: text.optional(),
+  historicalAnswers: z
+    .array(z.object({ key: z.string(), label: z.string(), body: text }))
+    .optional(),
   accomplishments: text,
   nextSteps: text,
   challenges: text,
   status: z.enum(["Draft", "Submitted", "Reviewed"]),
   feedback: text,
   updatedAt: z.string(),
+  submittedAt: z.iso.datetime().optional(),
+  original: z
+    .object({
+      project: text,
+      objectives: text,
+      accomplishments: text,
+      nextSteps: text,
+      challenges: text,
+    })
+    .optional(),
+  reviews: z.array(reviewSchema).optional(),
+  comments: z
+    .array(z.object({ reviewer: text, at: z.iso.datetime(), text }))
+    .optional(),
 });
-const goalSchema = z.object({
+export const goalSchema = z.object({
   id: z.string(),
   title: text,
   measure: text,
@@ -51,35 +100,44 @@ const goalSchema = z.object({
   due: date,
   progress: z.number().int().min(0).max(100),
   notes: text,
+  academicYear: z.number().int().min(2000).max(2100).nullable().optional(),
+  milestones: text.optional(),
+  original: goalOriginalSchema.optional(),
+  progressNotes: z.array(noteSchema).max(500).optional(),
+  reviews: z.array(reviewSchema).optional(),
 });
 const ratingsSchema = z.array(z.number().int().min(1).max(5)).length(4);
-const selfAssessmentSchema = z
+export const selfAssessmentSchema = z
   .object({
     ratings: z.array(z.number().int().min(1).max(5).nullable()).length(4),
     submittedAt: z.iso.datetime().nullable(),
+    comments: text.optional(),
   })
   .refine(
     (assessment) =>
       !assessment.submittedAt ||
       assessment.ratings.every((rating) => rating !== null),
   );
-const draftSchema = z.object({
+export const draftSchema = z.object({
   ratings: ratingsSchema,
   strengths: text,
   improvement: text,
   nextSteps: text,
 });
-const evaluationSchema = draftSchema.extend({
+export const evaluationSchema = draftSchema.extend({
   selfAssessment: z
     .object({
       ratings: ratingsSchema,
       submittedAt: z.iso.datetime(),
+      comments: text.optional(),
     })
     .optional(),
   id: z.string(),
   period: month,
   publishedAt: z.iso.datetime(),
   reviewer: z.string(),
+  academicYear: z.number().int().optional(),
+  reviews: z.array(reviewSchema).optional(),
   accomplishments: text,
   goals: z.array(z.object({ title: text, progress: z.number() })),
 });
@@ -181,6 +239,7 @@ export function createDemoData(): DemoData {
             relevant: "Supports the team's material reduction project.",
             due: `${period}-28`,
             progress: 60,
+            academicYear: academicYear(period),
             notes: "Three of five builds complete; measurements logged.",
           },
           {
@@ -192,6 +251,7 @@ export function createDemoData(): DemoData {
             relevant: "Build confidence communicating technical results.",
             due: `${period}-25`,
             progress: 25,
+            academicYear: academicYear(period),
             notes: "Outline drafted; collecting prototype photographs.",
           },
         ],
@@ -229,6 +289,7 @@ export function createDemoData(): DemoData {
             relevant: "Improves traceability and reduces missed measurements.",
             due: `${period}-20`,
             progress: 100,
+            academicYear: academicYear(period),
             notes: "All 20 records reviewed with Jordan.",
           },
         ],

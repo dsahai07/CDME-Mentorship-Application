@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { workspace } from "@/modules/development/service";
+import { ManagementOverview } from "@/components/demo/history";
+import "@/components/demo/prism.css";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -18,6 +22,15 @@ import { Badge } from "@/components/ui/badge";
 import { MenteeTable } from "@/components/team/mentee-table";
 export default async function Dashboard() {
   const user = await requireUser();
+  if (user.role === "RESEARCHER") redirect("/historical-data");
+  if (user.role === "MANAGEMENT_ADMIN") {
+    const data = await workspace(user);
+    return (
+      <div className="prism-connected">
+        <ManagementOverview students={data.students} expected={data.expected} />
+      </div>
+    );
+  }
   const period = await periods.getCurrent(user);
   const [history, notices] = await Promise.all([
     reflections.listMine(user),

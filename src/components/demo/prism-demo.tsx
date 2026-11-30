@@ -33,14 +33,25 @@ import {
   updateStudent,
 } from "./store";
 import "./prism.css";
+import { academicYear, yearLabel } from "@/lib/academic-year";
+import {
+  HistoricalData,
+  ManagementOverview,
+  ResearchDemo,
+  YearSelect,
+  ReviewHistory,
+  ProgressHistory,
+} from "./history";
+import { ProgressNote } from "./progress-note";
 
-type View = "overview" | "quads" | "goals" | "evaluations";
-type Role = "student" | "staff";
+type View = "overview" | "quads" | "goals" | "evaluations" | "history";
+type Role = "student" | "staff" | "management" | "researcher";
 const navigation = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "quads", label: "Quad charts", icon: PanelsTopLeft },
   { id: "goals", label: "Goal setting", icon: Target },
   { id: "evaluations", label: "Performance evaluations", icon: ClipboardCheck },
+  { id: "history", label: "Historical Data", icon: ClipboardCheck },
 ] as const;
 
 export function PrismDemo() {
@@ -83,7 +94,7 @@ export function PrismDemo() {
       <a className="skip-link" href="#prism-main">
         Skip to content
       </a>
-      <aside className="prism-sidebar">
+      <aside className="prism-sidebar" aria-label="Workspace navigation">
         <Link
           className="prism-brand"
           href="/"
@@ -100,18 +111,26 @@ export function PrismDemo() {
         </Link>
         <p className="prism-nav-caption">YOUR WORKSPACE</p>
         <nav aria-label="Demo navigation">
-          {navigation.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => navigate(id)}
-              className={view === id ? "selected" : ""}
-              aria-current={view === id ? "page" : undefined}
-            >
-              <Icon size={19} />
-              {label}
-              {view === id && <span className="prism-nav-dot" />}
-            </button>
-          ))}
+          {navigation
+            .filter((n) =>
+              role === "researcher"
+                ? n.id === "history"
+                : role === "management"
+                  ? ["overview", "history"].includes(n.id)
+                  : true,
+            )
+            .map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => navigate(id)}
+                className={view === id ? "selected" : ""}
+                aria-current={view === id ? "page" : undefined}
+              >
+                <Icon size={19} />
+                {label}
+                {view === id && <span className="prism-nav-dot" />}
+              </button>
+            ))}
         </nav>
         <div className="prism-sidebar-note">
           <GraduationCap size={28} />
@@ -132,7 +151,11 @@ export function PrismDemo() {
           <span>Center for Design and Manufacturing Excellence</span>
           <span className="prism-demo-pill">MEETING DEMO</span>
         </header>
-        <div className="prism-demo-notice">
+        <div
+          className="prism-demo-notice"
+          role="region"
+          aria-label="Demo information"
+        >
           <span>
             <strong>Demo workspace</strong> · Fictional profiles. Changes stay
             in this browser. Role switching previews the experience.
@@ -149,45 +172,58 @@ export function PrismDemo() {
                 value={role}
                 onChange={(e) => {
                   setRole(e.target.value as Role);
+                  if (e.target.value === "researcher") setView("history");
+                  else if (
+                    e.target.value === "management" ||
+                    role === "researcher" ||
+                    role === "management"
+                  )
+                    setView("overview");
                   setNotice("");
                 }}
               >
                 <option value="student">Student</option>
-                <option value="staff">Staff / mentor</option>
+                <option value="staff">Student Manager (Staff / mentor)</option>
+                <option value="management">Management Admin</option>
+                <option value="researcher">Researcher</option>
               </select>
             </label>
-            <label>
-              Student profile
-              <select
-                value={student.id}
-                onChange={(e) => {
-                  setStudentId(e.target.value);
-                  setNotice("");
-                }}
-              >
-                {snapshot.data.students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Review month
-              <input
-                aria-label="Review month"
-                type="month"
-                min="2020-01"
-                max="2100-12"
-                value={period}
-                onChange={(e) => {
-                  if (/^\d{4}-\d{2}$/.test(e.target.value)) {
-                    setPeriod(e.target.value);
-                    setNotice("");
-                  }
-                }}
-              />
-            </label>
+            {role !== "researcher" && role !== "management" && (
+              <>
+                <label>
+                  Student profile
+                  <select
+                    value={student.id}
+                    onChange={(e) => {
+                      setStudentId(e.target.value);
+                      setNotice("");
+                    }}
+                  >
+                    {snapshot.data.students.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Review month
+                  <input
+                    aria-label="Review month"
+                    type="month"
+                    min="2020-01"
+                    max="2100-12"
+                    value={period}
+                    onChange={(e) => {
+                      if (/^\d{4}-\d{2}$/.test(e.target.value)) {
+                        setPeriod(e.target.value);
+                        setNotice("");
+                      }
+                    }}
+                  />
+                </label>
+              </>
+            )}
             <span className="prism-save">
               <Check size={14} />
               {snapshot.saved}
@@ -201,151 +237,168 @@ export function PrismDemo() {
           <div role="status" className={notice ? "prism-notice" : ""}>
             {notice}
           </div>
-          {view === "overview" && (
-            <>
-              <div className="prism-heading">
-                <div>
-                  <p className="eyebrow">A CLEARER PATH FORWARD</p>
-                  <h1>
-                    {role === "student"
-                      ? `Welcome back, ${student.name.split(" ")[0]}.`
-                      : `${student.name.split(" ")[0]}'s development at a glance.`}
-                  </h1>
-                  <p>Reflect on the work. Set a direction. Keep growing.</p>
-                </div>
-                <span className="prism-month">{monthLabel(period)}</span>
-              </div>
-              <section className="prism-hero">
-                <div>
-                  <span className="prism-hero-kicker">
-                    YOUR NEXT CHECK-IN STARTS HERE
-                  </span>
-                  <h2>
-                    Make your progress
-                    <br />
-                    part of the conversation.
-                  </h2>
-                  <p>
-                    Capture project highlights, connect them to your goals, and
-                    get feedback that helps you take the next step.
-                  </p>
-                  <button className="button" onClick={() => navigate("quads")}>
-                    Open quad chart <ArrowRight size={16} />
-                  </button>
-                </div>
-                <div className="prism-hero-art" aria-hidden="true">
-                  <div>
-                    <PanelsTopLeft />
-                    <span>REFLECT</span>
-                  </div>
-                  <div>
-                    <Target />
-                    <span>FOCUS</span>
-                  </div>
-                  <div>
-                    <ClipboardCheck />
-                    <span>GROW</span>
-                  </div>
-                  <div className="prism-art-word">
-                    A little
-                    <br />
-                    better,
-                    <br />
-                    <b>together.</b>
-                  </div>
-                </div>
-              </section>
-              <section
-                className="prism-feature-grid"
-                aria-label="Core workflows"
-              >
-                <button
-                  className="prism-feature"
-                  onClick={() => navigate("quads")}
-                >
-                  <span className="prism-feature-icon blue">
-                    <PanelsTopLeft />
-                  </span>
-                  <span className="prism-feature-number">01</span>
-                  <h2>Quad charts</h2>
-                  <p>
-                    One page. Four perspectives.
-                    <br />
-                    Keep your project moving forward.
-                  </p>
-                  <span className="prism-feature-bottom">
-                    <span className="prism-badge">{currentQuad.status}</span>
-                    <ArrowRight size={18} />
-                  </span>
-                </button>
-                <button
-                  className="prism-feature"
-                  onClick={() => navigate("goals")}
-                >
-                  <span className="prism-feature-icon amber">
-                    <Target />
-                  </span>
-                  <span className="prism-feature-number">02</span>
-                  <h2>Goal setting</h2>
-                  <p>
-                    Turn your priorities into SMART goals
-                    <br />
-                    with measurable outcomes.
-                  </p>
-                  <span className="prism-feature-bottom">
-                    <span>
-                      {student.goals.filter((g) => g.progress === 100).length}{" "}
-                      of {student.goals.length} goals complete
-                    </span>
-                    <ArrowRight size={18} />
-                  </span>
-                </button>
-                <button
-                  className="prism-feature"
-                  onClick={() => navigate("evaluations")}
-                >
-                  <span className="prism-feature-icon green">
-                    <ClipboardCheck />
-                  </span>
-                  <span className="prism-feature-number">03</span>
-                  <h2>Performance evaluations</h2>
-                  <p>
-                    Score your progress before your meeting.
-                    <br />
-                    Compare with your manager.
-                  </p>
-                  <span className="prism-feature-bottom">
-                    <span>
-                      {student.evaluations.length} published{" "}
-                      {student.evaluations.length === 1
-                        ? "evaluation"
-                        : "evaluations"}
-                    </span>
-                    <ArrowRight size={18} />
-                  </span>
-                </button>
-              </section>
-              <section className="prism-profile-card">
-                <span className="prism-avatar">
-                  {student.name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")}
-                </span>
-                <div>
-                  <h3>{student.name}</h3>
-                  <p>
-                    {student.title} · {student.division}
-                  </p>
-                </div>
-                <div className="prism-mentor">
-                  <small>YOUR MENTOR</small>
-                  <strong>{student.mentor}</strong>
-                </div>
-              </section>
-            </>
+          {role === "management" && view === "overview" && (
+            <ManagementOverview students={snapshot.data.students} />
           )}
-          {view === "quads" && (
+          {role === "researcher" && (
+            <ResearchDemo students={snapshot.data.students} />
+          )}
+          {view === "history" && role !== "researcher" && (
+            <HistoricalData
+              students={role === "student" ? [student] : snapshot.data.students}
+              selectedStudent={role === "student" ? student.id : undefined}
+            />
+          )}
+          {view === "overview" &&
+            role !== "researcher" &&
+            role !== "management" && (
+              <>
+                <div className="prism-heading">
+                  <div>
+                    <p className="eyebrow">A CLEARER PATH FORWARD</p>
+                    <h1>
+                      {role === "student"
+                        ? `Welcome back, ${student.name.split(" ")[0]}.`
+                        : `${student.name.split(" ")[0]}'s development at a glance.`}
+                    </h1>
+                    <p>Reflect on the work. Set a direction. Keep growing.</p>
+                  </div>
+                  <span className="prism-month">{monthLabel(period)}</span>
+                </div>
+                <section className="prism-hero">
+                  <div>
+                    <span className="prism-hero-kicker">
+                      YOUR NEXT CHECK-IN STARTS HERE
+                    </span>
+                    <h2>
+                      Make your progress
+                      <br />
+                      part of the conversation.
+                    </h2>
+                    <p>
+                      Capture project highlights, connect them to your goals,
+                      and get feedback that helps you take the next step.
+                    </p>
+                    <button
+                      className="button"
+                      onClick={() => navigate("quads")}
+                    >
+                      Open quad chart <ArrowRight size={16} />
+                    </button>
+                  </div>
+                  <div className="prism-hero-art" aria-hidden="true">
+                    <div>
+                      <PanelsTopLeft />
+                      <span>REFLECT</span>
+                    </div>
+                    <div>
+                      <Target />
+                      <span>FOCUS</span>
+                    </div>
+                    <div>
+                      <ClipboardCheck />
+                      <span>GROW</span>
+                    </div>
+                    <div className="prism-art-word">
+                      A little
+                      <br />
+                      better,
+                      <br />
+                      <b>together.</b>
+                    </div>
+                  </div>
+                </section>
+                <section
+                  className="prism-feature-grid"
+                  aria-label="Core workflows"
+                >
+                  <button
+                    className="prism-feature"
+                    onClick={() => navigate("quads")}
+                  >
+                    <span className="prism-feature-icon blue">
+                      <PanelsTopLeft />
+                    </span>
+                    <span className="prism-feature-number">01</span>
+                    <h2>Quad charts</h2>
+                    <p>
+                      One page. Four perspectives.
+                      <br />
+                      Keep your project moving forward.
+                    </p>
+                    <span className="prism-feature-bottom">
+                      <span className="prism-badge">{currentQuad.status}</span>
+                      <ArrowRight size={18} />
+                    </span>
+                  </button>
+                  <button
+                    className="prism-feature"
+                    onClick={() => navigate("goals")}
+                  >
+                    <span className="prism-feature-icon amber">
+                      <Target />
+                    </span>
+                    <span className="prism-feature-number">02</span>
+                    <h2>Goal setting</h2>
+                    <p>
+                      Turn your priorities into SMART goals
+                      <br />
+                      with measurable outcomes.
+                    </p>
+                    <span className="prism-feature-bottom">
+                      <span>
+                        {student.goals.filter((g) => g.progress === 100).length}{" "}
+                        of {student.goals.length} goals complete
+                      </span>
+                      <ArrowRight size={18} />
+                    </span>
+                  </button>
+                  <button
+                    className="prism-feature"
+                    onClick={() => navigate("evaluations")}
+                  >
+                    <span className="prism-feature-icon green">
+                      <ClipboardCheck />
+                    </span>
+                    <span className="prism-feature-number">03</span>
+                    <h2>Performance evaluations</h2>
+                    <p>
+                      Score your progress before your meeting.
+                      <br />
+                      Compare with your manager.
+                    </p>
+                    <span className="prism-feature-bottom">
+                      <span>
+                        {student.evaluations.length} published{" "}
+                        {student.evaluations.length === 1
+                          ? "evaluation"
+                          : "evaluations"}
+                      </span>
+                      <ArrowRight size={18} />
+                    </span>
+                  </button>
+                </section>
+                <section className="prism-profile-card">
+                  <span className="prism-avatar">
+                    {student.name
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")}
+                  </span>
+                  <div>
+                    <h3>{student.name}</h3>
+                    <p>
+                      {student.title} · {student.division}
+                    </p>
+                  </div>
+                  <div className="prism-mentor">
+                    <small>YOUR MENTOR</small>
+                    <strong>{student.mentor}</strong>
+                  </div>
+                </section>
+              </>
+            )}
+          {view === "quads" && (role === "student" || role === "staff") && (
             <QuadEditor
               key={`${student.id}-${period}-${role}`}
               student={student}
@@ -354,31 +407,35 @@ export function PrismDemo() {
               notify={setNotice}
             />
           )}
-          {view === "goals" && (
+          {view === "goals" && (role === "student" || role === "staff") && (
             <Goals
               key={`${student.id}-${role}`}
               student={student}
               notify={setNotice}
-            />
-          )}
-          {view === "evaluations" && (
-            <Evaluations
-              key={`${student.id}-${period}-${role}`}
-              student={student}
-              period={period}
               role={role}
-              notify={setNotice}
             />
           )}
+          {view === "evaluations" &&
+            (role === "student" || role === "staff") && (
+              <Evaluations
+                key={`${student.id}-${period}-${role}`}
+                student={student}
+                period={period}
+                role={role}
+                notify={setNotice}
+              />
+            )}
           <footer className="prism-footer">
             <span>
               CDME PRISM <span>·</span> Reflect. Focus. Grow.
             </span>
             <div>
-              <button onClick={exportDemo}>
-                <Download size={14} />
-                Export demo data
-              </button>
+              {role !== "researcher" && role !== "management" && (
+                <button onClick={exportDemo}>
+                  <Download size={14} />
+                  Export demo data
+                </button>
+              )}
               <button onClick={() => setResetting(true)}>
                 <RotateCcw size={14} />
                 Reset demo
@@ -448,6 +505,7 @@ type WorkflowProps = {
   period: string;
   role: Role;
   notify: (message: string) => void;
+  updateStudent?: typeof updateStudent;
 };
 function QuadEditor({ student, period, role, notify }: WorkflowProps) {
   const quad = student.quads[period] ?? blankQuad();
@@ -471,7 +529,17 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
       );
       return;
     }
-    change({ status: "Submitted" });
+    change({
+      status: "Submitted",
+      submittedAt: new Date().toISOString(),
+      original: quad.original ?? {
+        project: quad.project,
+        objectives: quad.objectives,
+        accomplishments: quad.accomplishments,
+        nextSteps: quad.nextSteps,
+        challenges: quad.challenges,
+      },
+    });
     notify("Quad chart submitted. Switch to Staff / mentor to review it.");
   }
   return (
@@ -571,10 +639,41 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
             <div className="prism-actions">
               <p>Feedback is visible in the student view.</p>
               <button
+                className="button secondary"
+                disabled={!quad.feedback.trim()}
+                onClick={() => {
+                  change({
+                    comments: [
+                      ...(quad.comments ?? []),
+                      {
+                        reviewer: `${student.mentor} (Manager)`,
+                        at: new Date().toISOString(),
+                        text: quad.feedback,
+                      },
+                    ],
+                  });
+                  notify("Comment posted. Approval status is unchanged.");
+                }}
+              >
+                Post comment
+              </button>
+              <button
                 className="button"
                 disabled={quad.status !== "Submitted"}
                 onClick={() => {
-                  change({ status: "Reviewed" });
+                  change({
+                    status: "Reviewed",
+                    reviews: [
+                      ...(quad.reviews ?? []),
+                      {
+                        role: "Manager",
+                        reviewer: student.mentor,
+                        status: "Approved",
+                        at: new Date().toISOString(),
+                        comment: quad.feedback,
+                      },
+                    ],
+                  });
                   notify(
                     "Quad chart marked reviewed. Feedback is available to the student.",
                   );
@@ -595,7 +694,12 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
   );
 }
 
-function Goals({ student, notify }: Pick<WorkflowProps, "student" | "notify">) {
+export function Goals({
+  student,
+  notify,
+  role = "student",
+  updateStudent: persist = updateStudent,
+}: Pick<WorkflowProps, "student" | "notify" | "role" | "updateStudent">) {
   const [editing, setEditing] = useState<Goal | "new" | null>(null);
   const empty: Goal = {
     id: "",
@@ -606,9 +710,24 @@ function Goals({ student, notify }: Pick<WorkflowProps, "student" | "notify">) {
     due: `${currentPeriod()}-28`,
     progress: 0,
     notes: "",
+    academicYear: academicYear(),
+    milestones: "",
   };
   const save = (goal: Goal) => {
-    updateStudent(student.id, (s) => ({
+    const old = student.goals.find((g) => g.id === goal.id) ?? goal;
+    goal = {
+      ...goal,
+      original: old.original ?? {
+        title: old.title,
+        measure: old.measure,
+        attainable: old.attainable,
+        relevant: old.relevant,
+        due: old.due,
+        academicYear: old.academicYear,
+        milestones: old.milestones,
+      },
+    };
+    persist(student.id, (s) => ({
       ...s,
       goals: s.goals.some((g) => g.id === goal.id)
         ? s.goals.map((g) => (g.id === goal.id ? goal : g))
@@ -640,7 +759,7 @@ function Goals({ student, notify }: Pick<WorkflowProps, "student" | "notify">) {
         <button
           className="button"
           onClick={() => setEditing("new")}
-          disabled={editing !== null}
+          disabled={editing !== null || role !== "student"}
         >
           <Plus size={16} />
           New SMART goal
@@ -669,6 +788,7 @@ function Goals({ student, notify }: Pick<WorkflowProps, "student" | "notify">) {
                     : "Not started"}
               </span>
             </div>
+            <p>{yearLabel(goal.academicYear)}</p>
             <p>{goal.measure}</p>
             <div className="prism-goal-details">
               <div>
@@ -694,6 +814,7 @@ function Goals({ student, notify }: Pick<WorkflowProps, "student" | "notify">) {
               </span>
             </div>
             <input
+              disabled={role !== "student"}
               className="prism-range"
               id={`progress-${goal.id}`}
               type="range"
@@ -702,7 +823,7 @@ function Goals({ student, notify }: Pick<WorkflowProps, "student" | "notify">) {
               step="5"
               value={goal.progress}
               onChange={(e) =>
-                updateStudent(student.id, (s) => ({
+                persist(student.id, (s) => ({
                   ...s,
                   goals: s.goals.map((g) =>
                     g.id === goal.id
@@ -712,23 +833,66 @@ function Goals({ student, notify }: Pick<WorkflowProps, "student" | "notify">) {
                 }))
               }
             />
-            <label className="prism-field">
-              Progress notes
-              <textarea
-                rows={2}
-                maxLength={3000}
-                value={goal.notes}
-                placeholder="What changed since your last check-in?"
-                onChange={(e) =>
-                  updateStudent(student.id, (s) => ({
+            <ReviewHistory reviews={goal.reviews} />
+            {role === "student" && (
+              <ProgressNote
+                goal={goal}
+                onSave={(note) =>
+                  persist(student.id, (s) => ({
                     ...s,
                     goals: s.goals.map((g) =>
-                      g.id === goal.id ? { ...g, notes: e.target.value } : g,
+                      g.id === goal.id
+                        ? {
+                            ...g,
+                            original: g.original ?? {
+                              title: g.title,
+                              measure: g.measure,
+                              attainable: g.attainable,
+                              relevant: g.relevant,
+                              due: g.due,
+                              academicYear: g.academicYear,
+                              milestones: g.milestones,
+                            },
+                            progressNotes: [...(g.progressNotes ?? []), note],
+                          }
+                        : g,
                     ),
                   }))
                 }
               />
-            </label>
+            )}
+            {role === "staff" && (
+              <>
+                <ProgressHistory goal={goal} />
+                <button
+                  className="button secondary"
+                  onClick={() =>
+                    persist(student.id, (s) => ({
+                      ...s,
+                      goals: s.goals.map((g) =>
+                        g.id === goal.id
+                          ? {
+                              ...g,
+                              reviews: [
+                                ...(g.reviews ?? []),
+                                {
+                                  reviewer: s.mentor,
+                                  role: "Manager",
+                                  status: "Approved",
+                                  at: new Date().toISOString(),
+                                  comment: "",
+                                },
+                              ],
+                            }
+                          : g,
+                      ),
+                    }))
+                  }
+                >
+                  Approve goal
+                </button>
+              </>
+            )}
             <div className="prism-goal-bottom">
               <span>
                 <Check size={14} />
@@ -779,6 +943,10 @@ function GoalForm({
       setError("Complete each SMART goal field with a meaningful response.");
       return;
     }
+    if (!goal.academicYear && !initial.id) {
+      setError("Choose an academic year.");
+      return;
+    }
     onSave({
       ...goal,
       id: goal.id || crypto.randomUUID(),
@@ -788,6 +956,11 @@ function GoalForm({
   return (
     <form className="prism-panel prism-goal-form" onSubmit={submit}>
       <h2>{initial.id ? "Edit SMART goal" : "Create a SMART goal"}</h2>
+      <YearSelect
+        value={goal.academicYear ?? 0}
+        onChange={(academicYear) => setGoal({ ...goal, academicYear })}
+        unassigned={!!initial.id && initial.academicYear == null}
+      />
       <div className="prism-form-grid">
         <label className="prism-field prism-span">
           Specific goal
@@ -831,6 +1004,14 @@ function GoalForm({
           />
         </label>
         <label className="prism-field">
+          Milestones
+          <textarea
+            value={goal.milestones ?? ""}
+            onChange={(e) => setGoal({ ...goal, milestones: e.target.value })}
+            placeholder="One milestone per line"
+          />
+        </label>
+        <label className="prism-field">
           Target date
           <input
             type="date"
@@ -859,7 +1040,13 @@ function GoalForm({
   );
 }
 
-function Evaluations({ student, period, role, notify }: WorkflowProps) {
+export function Evaluations({
+  student,
+  period,
+  role,
+  notify,
+  updateStudent: persist = updateStudent,
+}: WorkflowProps) {
   const draft = student.evaluationDrafts[period] ?? blankEvaluation();
   const selfAssessment =
     student.selfAssessments[period] ?? blankSelfAssessment();
@@ -870,7 +1057,7 @@ function Evaluations({ student, period, role, notify }: WorkflowProps) {
       notify("Choose a score for every criterion before submitting.");
       return;
     }
-    updateStudent(student.id, (s) => ({
+    persist(student.id, (s) => ({
       ...s,
       selfAssessments: {
         ...s.selfAssessments,
@@ -882,7 +1069,7 @@ function Evaluations({ student, period, role, notify }: WorkflowProps) {
     );
   }
   const updateDraft = (patch: Partial<typeof draft>) =>
-    updateStudent(student.id, (s) => ({
+    persist(student.id, (s) => ({
       ...s,
       evaluationDrafts: {
         ...s.evaluationDrafts,
@@ -914,7 +1101,7 @@ function Evaluations({ student, period, role, notify }: WorkflowProps) {
       );
       return;
     }
-    updateStudent(student.id, (s) => ({
+    persist(student.id, (s) => ({
       ...s,
       evaluations: [
         {
@@ -922,9 +1109,11 @@ function Evaluations({ student, period, role, notify }: WorkflowProps) {
           selfAssessment: {
             ratings: selfAssessment.ratings.filter((rating) => rating !== null),
             submittedAt,
+            comments: selfAssessment.comments,
           },
           id: crypto.randomUUID(),
           period,
+          academicYear: academicYear(period),
           publishedAt: new Date().toISOString(),
           reviewer: s.mentor,
           accomplishments:
@@ -1106,7 +1295,7 @@ function Evaluations({ student, period, role, notify }: WorkflowProps) {
                   required
                   value={selfAssessment.ratings[index] ?? ""}
                   onChange={(event) =>
-                    updateStudent(student.id, (s) => ({
+                    persist(student.id, (s) => ({
                       ...s,
                       selfAssessments: {
                         ...s.selfAssessments,
@@ -1121,6 +1310,7 @@ function Evaluations({ student, period, role, notify }: WorkflowProps) {
                               : rating,
                           ),
                           submittedAt: null,
+                          comments: selfAssessment.comments,
                         },
                       },
                     }))
@@ -1142,6 +1332,26 @@ function Evaluations({ student, period, role, notify }: WorkflowProps) {
               </label>
             ))}
           </div>
+          <label className="prism-field">
+            Student comments
+            <textarea
+              maxLength={3000}
+              value={selfAssessment.comments ?? ""}
+              onChange={(e) =>
+                persist(student.id, (s) => ({
+                  ...s,
+                  selfAssessments: {
+                    ...s.selfAssessments,
+                    [period]: {
+                      ...selfAssessment,
+                      comments: e.target.value,
+                      submittedAt: null,
+                    },
+                  },
+                }))
+              }
+            />
+          </label>
           <div className="prism-actions">
             <p>
               {selfAssessment.submittedAt

@@ -11,6 +11,8 @@ datasource db {
 enum Role {
   STUDENT
   MANAGER
+  MANAGEMENT_ADMIN
+  RESEARCHER
   ADMIN
 }
 
@@ -71,6 +73,7 @@ model User {
   comments       Comment[]
   notifications  Notification[]
   preferences    NotificationPreference?
+  development    StudentDevelopment?
   auditLogs      AuditLog[]
 }
 
@@ -150,6 +153,8 @@ model Reflection {
   reviewStatus         ReviewStatus       @default(NOT_REVIEWED)
   reviewedById         String?
   reviewedAt           DateTime?
+  originalSubmission   Json?
+  reviewEvents         ReflectionReview[]
   studentTitleSnapshot String             @default("")
   version              Int                @default(0)
   createdAt            DateTime           @default(now())
@@ -244,4 +249,26 @@ model AuditLog {
   actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([entityType, entityId, createdAt])
+}
+
+// Student development is versioned as one aggregate; mutations validate its typed
+// schema and enforce append-only notes/evaluations within a locked transaction.
+model StudentDevelopment {
+  studentId String @id
+  data Json
+  version Int @default(0)
+  updatedAt DateTime @updatedAt
+  student User @relation(fields: [studentId], references: [id], onDelete: Restrict)
+}
+
+model ReflectionReview {
+  id String @id @default(cuid())
+  reflectionId String
+  reviewerId String
+  reviewerName String
+  reviewerRole String
+  status String
+  createdAt DateTime @default(now())
+  reflection Reflection @relation(fields: [reflectionId], references: [id], onDelete: Restrict)
+  @@index([reflectionId, createdAt])
 }

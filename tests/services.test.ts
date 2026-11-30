@@ -1,3 +1,5 @@
+import * as development from "../src/modules/development/service";
+import { emptyDevelopment } from "../src/modules/development/schema";
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import EmbeddedPostgres from "embedded-postgres";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -76,6 +78,12 @@ beforeAll(async () => {
   await client.query(
     readFileSync(
       "prisma/migrations/20261009000001_constraints/migration.sql",
+      "utf8",
+    ),
+  );
+  await client.query(
+    readFileSync(
+      "prisma/migrations/20261130000000_prism_history/migration.sql",
       "utf8",
     ),
   );
@@ -586,6 +594,16 @@ describe.sequential("authorized services with real PostgreSQL", () => {
     );
   });
   it("validates CSV imports before writing and preserves existing records on repeat imports", async () => {
+    for (const [key, label] of [
+      ["need_help", "What I need help with"],
+      ["next_month", "What I?m planning for next month"],
+      ["learned", "What I learned"],
+    ])
+      await db.prompt.upsert({
+        where: { key },
+        update: {},
+        create: { key, label, sortOrder: 10 },
+      });
     // A CLI subprocess receives only the isolated test database connection.
     const file = resolve(databaseDir, "import-fixture.csv");
     const header = "Email,Name,Month,Job Title,What I worked on\n";
@@ -627,4 +645,215 @@ describe.sequential("authorized services with real PostgreSQL", () => {
       await db.reflection.count({ where: { studentId: imported.id } }),
     ).toBe(1);
   }, 90000);
+});
+
+describe.sequential("PRISM development authorization and persistence", () => {
+  it("enforces live scopes, preserves originals, stores note photos, and anonymizes all research output", async () => {
+    const owner = await db.user.create({
+      data: {
+        name: "Private Student",
+        email: "private.history@osu.edu",
+        role: "STUDENT",
+      },
+    });
+    const mentor = await db.user.create({
+      data: {
+        name: "Assigned Mentor",
+        email: "assigned.history@osu.edu",
+        role: "MANAGER",
+      },
+    });
+    const outsider = await db.user.create({
+      data: {
+        name: "Other Mentor",
+        email: "other.history@osu.edu",
+        role: "MANAGER",
+      },
+    });
+    const viewer = await db.user.create({
+      data: {
+        name: "Viewer",
+        email: "viewer.history@osu.edu",
+        role: "MANAGEMENT_ADMIN",
+      },
+    });
+    const researcher = await db.user.create({
+      data: {
+        name: "Researcher",
+        email: "researcher.history@osu.edu",
+        role: "RESEARCHER",
+      },
+    });
+    const assignment = await db.mentorAssignment.create({
+      data: { studentId: owner.id, managerId: mentor.id },
+    });
+    let state = emptyDevelopment();
+    state.goals.push({
+      id: "goal-history",
+      title: "Private student's goal",
+      measure: "Build 5 samples",
+      attainable: "Use lab hours",
+      relevant: "Learn inspection",
+      due: "2027-05-01",
+      academicYear: 2026,
+      progress: 0,
+      notes: "",
+      milestones: "Prototype\nValidate",
+    });
+    let saved = await development.saveDevelopment(owner, owner.id, 0, state);
+    state = saved.data;
+    const original = state.goals[0].original;
+    state.goals[0].due = "2028-01-01";
+    state.goals[0].progress = 75;
+    const photo =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+    state.goals[0].progressNotes = [
+      {
+        id: "note1",
+        at: "2026-11-01T00:00:00.000Z",
+        text: "Private progress note",
+        photos: [{ id: "photo1", name: "Private Student.png", data: photo }],
+      },
+    ];
+    saved = await development.saveDevelopment(
+      owner,
+      owner.id,
+      saved.version,
+      state,
+    );
+    state = saved.data;
+    const history = await development.historicalRecord(
+      mentor,
+      owner.id,
+      "goals",
+      "goal-history",
+    );
+    expect(history.goals[0].original).toEqual(original);
+    expect(history.goals[0].academicYear).toBe(2026);
+    expect(history.goals[0].progressNotes?.[0].photos[0].data).toBe(photo);
+    expect(history.goals[0].reviews).toEqual([]);
+    await expect(
+      development.historicalRecord(outsider, owner.id, "goals", "goal-history"),
+    ).rejects.toThrow();
+    await expect(development.workspace(researcher, owner.id)).rejects.toThrow();
+    await expect(
+      development.historicalRecord(
+        researcher,
+        owner.id,
+        "goals",
+        "goal-history",
+      ),
+    ).rejects.toThrow();
+    expect(
+      (await development.workspace(viewer, owner.id)).students,
+    ).toHaveLength(1);
+    await expect(
+      development.saveDevelopment(viewer, owner.id, saved.version, state),
+    ).rejects.toThrow();
+    await expect(
+      development.saveDevelopment(researcher, owner.id, saved.version, state),
+    ).rejects.toThrow();
+    await expect(
+      development.research(owner, { year: 2026, feature: "goals" }),
+    ).rejects.toThrow();
+    state.goals[0].reviews = [
+      {
+        reviewer: "Forged name",
+        role: "Admin",
+        status: "Approved",
+        at: "2000-01-01T00:00:00.000Z",
+        comment: "Private reviewer comment",
+      },
+    ];
+    saved = await development.saveDevelopment(
+      mentor,
+      owner.id,
+      saved.version,
+      state,
+    );
+    state = saved.data;
+    expect(state.goals[0].reviews?.[0]).toMatchObject({
+      reviewer: mentor.name,
+      role: "Manager",
+    });
+    state.selfAssessments["2026-11"] = {
+      ratings: [4, 3, 4, 5],
+      submittedAt: new Date().toISOString(),
+      comments: "Private student comments",
+    };
+    saved = await development.saveDevelopment(
+      owner,
+      owner.id,
+      saved.version,
+      state,
+    );
+    state = saved.data;
+    state.evaluations.push({
+      id: "eval1",
+      period: "2026-11",
+      publishedAt: new Date().toISOString(),
+      reviewer: "forged",
+      ratings: [3, 4, 3, 4],
+      strengths: "Private strengths",
+      improvement: "Private feedback",
+      nextSteps: "Private next steps",
+      accomplishments: "forged",
+      goals: [],
+    });
+    saved = await development.saveDevelopment(
+      mentor,
+      owner.id,
+      saved.version,
+      state,
+    );
+    state = saved.data;
+    expect(state.evaluations[0]).toMatchObject({
+      academicYear: 2026,
+      reviewer: mentor.name,
+      selfAssessment: {
+        comments: "Private student comments",
+        ratings: [4, 3, 4, 5],
+      },
+    });
+    const research = await development.research(researcher, {
+      year: 2026,
+      feature: "goals",
+    });
+    expect(research.rows).toContainEqual(
+      expect.objectContaining({ "Progress percent": 75 }),
+    );
+    for (const feature of ["goals", "quads", "evaluations"]) {
+      const output = await development.research(researcher, {
+        year: 2026,
+        feature,
+      });
+      expect(JSON.stringify(output)).not.toMatch(
+        /Private|osu.edu|data:image|goal-history|photo1/,
+      );
+    }
+    await expect(
+      development.saveDevelopment(owner, owner.id, 0, state),
+    ).rejects.toThrow("another session");
+    const tampered = structuredClone(state);
+    tampered.goals[0].progressNotes![0].text = "overwrite";
+    await expect(
+      development.saveDevelopment(owner, owner.id, saved.version, tampered),
+    ).rejects.toThrow("cannot be overwritten");
+    const changedEval = structuredClone(state);
+    changedEval.evaluations[0].selfAssessment!.ratings[0] = 1;
+    await expect(
+      development.saveDevelopment(mentor, owner.id, saved.version, changedEval),
+    ).rejects.toThrow();
+    await db.mentorAssignment.update({
+      where: { id: assignment.id },
+      data: { endDate: new Date() },
+    });
+    await expect(development.workspace(mentor, owner.id)).rejects.toThrow();
+    // A stale actor object cannot retain a role after revocation.
+    await db.user.update({
+      where: { id: viewer.id },
+      data: { role: "RESEARCHER" },
+    });
+    await expect(development.workspace(viewer, owner.id)).rejects.toThrow();
+  });
 });

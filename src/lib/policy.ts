@@ -18,7 +18,8 @@ export function canViewReflection(
   return (
     actor.isActive &&
     (actor.role === "ADMIN" ||
-      actor.id === reflection.studentId ||
+      actor.role === "MANAGEMENT_ADMIN" ||
+      (actor.role === "STUDENT" && actor.id === reflection.studentId) ||
       (actor.role === "MANAGER" && activeMentorIds.includes(actor.id)))
   );
 }
@@ -31,7 +32,8 @@ export function canEditReflection(
   return (
     actor.isActive &&
     (actor.role === "ADMIN" ||
-      (actor.id === reflection.studentId &&
+      (actor.role === "STUDENT" &&
+        actor.id === reflection.studentId &&
         periodStatus(period, now) === "OPEN" &&
         reflection.reviewStatus === "NOT_REVIEWED"))
   );

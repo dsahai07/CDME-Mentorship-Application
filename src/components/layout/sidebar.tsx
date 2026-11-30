@@ -23,11 +23,25 @@ export function Sidebar({ role }: { role: Role }) {
   const [open, setOpen] = useState(false);
   const links = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    ...(role !== "STUDENT"
+    ...(["MANAGER", "ADMIN"].includes(role)
       ? [{ href: "/team", label: "My team", icon: Users }]
       : []),
-    { href: "/reflections", label: "This month", icon: PanelsTopLeft },
-    { href: "/reflections/history", label: "My history", icon: History },
+    ...(["STUDENT", "MANAGER", "ADMIN"].includes(role)
+      ? [
+          { href: "/reflections", label: "This month", icon: PanelsTopLeft },
+          {
+            href: "/development/goals",
+            label: "Goal setting",
+            icon: ListChecks,
+          },
+          {
+            href: "/development/evaluations",
+            label: "Performance evaluations",
+            icon: GraduationCap,
+          },
+        ]
+      : []),
+    { href: "/historical-data", label: "Historical Data", icon: History },
     { href: "/settings", label: "Settings", icon: Settings },
   ];
   const admin = [

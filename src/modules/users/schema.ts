@@ -4,7 +4,13 @@ export const userSchema = z.object({
   email: z.email().transform((v) => v.trim().toLowerCase()),
   name: z.string().trim().min(1).max(120),
   jobTitle: z.string().trim().max(150).default(""),
-  role: z.enum(["STUDENT", "MANAGER", "ADMIN"]),
+  role: z.enum([
+    "STUDENT",
+    "MANAGER",
+    "ADMIN",
+    "MANAGEMENT_ADMIN",
+    "RESEARCHER",
+  ]),
   isActive: z.boolean().default(true),
 });
 export const identitySchema = z.object({

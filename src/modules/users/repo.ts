@@ -51,7 +51,8 @@ export async function saveUser(
   return db.$transaction(async (tx) => {
     // Serialize privilege changes, including concurrent last-admin demotions.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(812347)`;
-    if (id) await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`;
+    if (id)
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`;
     const old = id ? await tx.user.findUniqueOrThrow({ where: { id } }) : null;
     if (
       old?.role === "ADMIN" &&
@@ -62,7 +63,7 @@ export async function saveUser(
       throw new Error("Keep at least one active administrator.");
     if (
       old &&
-      (data.role === "STUDENT" || !data.isActive) &&
+      (!["MANAGER", "ADMIN"].includes(data.role) || !data.isActive) &&
       (await tx.mentorAssignment.count({
         where: {
           managerId: old.id,

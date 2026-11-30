@@ -46,7 +46,11 @@ export default async function AppLayout({
                     ? "Student"
                     : user.role === "MANAGER"
                       ? "Mentor"
-                      : "Administrator"}
+                      : user.role === "MANAGEMENT_ADMIN"
+                        ? "Management Admin"
+                        : user.role === "RESEARCHER"
+                          ? "Researcher"
+                          : "Administrator"}
                 </small>
               </span>
             </Link>

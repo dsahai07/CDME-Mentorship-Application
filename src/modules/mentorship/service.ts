@@ -3,7 +3,8 @@ import { AppError, Forbidden } from "@/lib/errors";
 import { assignmentSchema } from "./schema";
 import * as repo from "./repo";
 export async function listMentees(actor: Actor, periodId: string, page = 1) {
-  if (!actor.isActive || actor.role === "STUDENT") throw new Forbidden();
+  if (!actor.isActive || !["MANAGER", "ADMIN"].includes(actor.role))
+    throw new Forbidden();
   return repo.listTeam(
     actor.role === "ADMIN" ? null : actor.id,
     periodId,

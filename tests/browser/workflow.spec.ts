@@ -61,6 +61,9 @@ async function cleanupFixtures() {
     await db.reflectionAnswer.deleteMany({
       where: { reflectionId: { in: ids } },
     });
+    await db.reflectionReview.deleteMany({
+      where: { reflectionId: { in: ids } },
+    });
     await db.reflection.deleteMany({ where: { studentId } });
     await db.mentorAssignment.deleteMany({ where: { studentId } });
     await db.notificationPreference.deleteMany({
@@ -120,7 +123,7 @@ test("admin assignment → student autosave/submit → private manager review �
     .getByLabel("What I worked on", { exact: true })
     .fill("Browser verification: completed a useful manufacturing experiment.");
   await expect(
-    page.getByRole("status").filter({ hasText: "Saved" }),
+    page.getByRole("status").filter({ hasText: /^Saved/ }),
   ).toBeVisible();
   await page.reload();
   await expect(

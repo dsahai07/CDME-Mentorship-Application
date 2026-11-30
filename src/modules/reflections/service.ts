@@ -32,7 +32,8 @@ export async function getForReview(
   return row ? get(actor, row.id) : null;
 }
 export async function getOrCreateDraft(actor: Actor, periodId: string) {
-  if (!actor.isActive) throw new Forbidden();
+  if (!actor.isActive || !["STUDENT", "MANAGER", "ADMIN"].includes(actor.role))
+    throw new Forbidden();
   return transaction(async (repo) => {
     const period = await repo.period(periodId);
     if (!period) throw new NotFound();
@@ -75,6 +76,15 @@ export async function saveDraft(actor: Actor, input: unknown, submit = false) {
         ? {
             status: "SUBMITTED",
             submittedAt: new Date(),
+            ...(!row.originalSubmission
+              ? {
+                  originalSubmission: prompts.map((p) => ({
+                    label: p.label,
+                    key: p.key,
+                    body: merged.get(p.id) || "",
+                  })),
+                }
+              : {}),
             studentTitleSnapshot: row.student.jobTitle || "",
             reviewStatus: "NOT_REVIEWED",
             reviewedById: null,
@@ -175,6 +185,8 @@ export async function setReviewStatus(actor: Actor, input: unknown) {
     );
     if (!count.count)
       throw new Conflict("The reflection changed. Reload and try again.");
+    if (data.status !== "REOPEN")
+      await repo.reviewEvent(row.id, actor.id, actor.role, data.status);
     await repo.audit(
       actor.id,
       data.status === "REOPEN" ? "reflection.reopen" : "reflection.review",
@@ -214,7 +226,8 @@ export async function studentProfile(actor: Actor, studentId: string) {
   return user;
 }
 export async function listMine(actor: Actor, page = 1, year?: number) {
-  if (!actor.isActive) throw new Forbidden();
+  if (!actor.isActive || !["STUDENT", "MANAGER", "ADMIN"].includes(actor.role))
+    throw new Forbidden();
   return reflectionRepo().history(actor.id, Math.max(1, page), year);
 }
 export async function listForStudent(

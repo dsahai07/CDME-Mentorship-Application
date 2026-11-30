@@ -54,7 +54,9 @@ export async function ReflectionPage({
     ? canSeeManagerOnlyComments(actor, reflection, mentors)
     : false;
   const displayPrompts =
-    reflection && (!editable || (studentId && !(actor.role === "ADMIN" && reflection.status === "DRAFT")))
+    reflection &&
+    (!editable ||
+      (studentId && !(actor.role === "ADMIN" && reflection.status === "DRAFT")))
       ? reflection.answers.map((a) => a.prompt)
       : activePrompts;
   const pageBase = studentId
@@ -117,7 +119,8 @@ export async function ReflectionPage({
       </div>
       {reflection ? (
         <>
-          {studentId && !(actor.role === "ADMIN" && reflection.status === "DRAFT") ? (
+          {studentId &&
+          !(actor.role === "ADMIN" && reflection.status === "DRAFT") ? (
             <QuadChart
               mode="readonly"
               prompts={displayPrompts}
@@ -131,7 +134,10 @@ export async function ReflectionPage({
                     .filter((c) => c.promptId === id)}
                   actorId={actor.id}
                   canPrivate={privateVisible}
-                  canComment={reflection.status === "SUBMITTED"}
+                  canComment={
+                    reflection.status === "SUBMITTED" &&
+                    actor.role !== "MANAGEMENT_ADMIN"
+                  }
                 />
               )}
             />
@@ -175,6 +181,7 @@ export async function ReflectionPage({
               comments={thread.slice(0, 50).filter((c) => !c.promptId)}
               actorId={actor.id}
               canPrivate={privateVisible}
+              canComment={actor.role !== "MANAGEMENT_ADMIN"}
             />
           )}
           {(commentPage > 1 || thread.length > 50) && (
@@ -203,7 +210,13 @@ export async function ReflectionPage({
               ? "Check back once your student has begun their monthly reflection."
               : "Choose an open review period to begin a new reflection."}
           </p>
-          {actor.role === "ADMIN" && studentId && <ActionButton label="Create backfill reflection" action={createBackfill.bind(null, studentId, periodId)} secondary={false} />}
+          {actor.role === "ADMIN" && studentId && (
+            <ActionButton
+              label="Create backfill reflection"
+              action={createBackfill.bind(null, studentId, periodId)}
+              secondary={false}
+            />
+          )}
         </div>
       )}
     </>

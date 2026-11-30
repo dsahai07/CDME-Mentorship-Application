@@ -2,7 +2,10 @@ import { PrismaClient } from "@prisma/client";
 import { monthDates, monthKey } from "../src/lib/dates";
 const db = new PrismaClient();
 async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("Demo seeding is disabled in production. Use admin:create for the real administrator.");
+  if (process.env.NODE_ENV === "production")
+    throw new Error(
+      "Demo seeding is disabled in production. Use admin:create for the real administrator.",
+    );
   const admin = await db.user.upsert({
     where: { email: "morgan.hayes@osu.edu" },
     update: {},
@@ -14,6 +17,16 @@ async function main() {
       jobTitleSource: "MANUAL",
     },
   });
+  for (const [name, email, role] of [
+    ["Drew Morgan", "drew.morgan@osu.edu", "MANAGEMENT_ADMIN"],
+    ["Robin Lee", "robin.lee@osu.edu", "RESEARCHER"],
+  ] as const) {
+    await db.user.upsert({
+      where: { email },
+      update: {},
+      create: { name, email, role },
+    });
+  }
   const managers = await Promise.all(
     ["Jordan Ellis", "Taylor Chen"].map((name) =>
       db.user.upsert({

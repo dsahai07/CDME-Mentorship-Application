@@ -24,6 +24,25 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
           },
         },
       }),
+    reviewEvent: async (
+      reflectionId: string,
+      reviewerId: string,
+      reviewerRole: string,
+      status: string,
+    ) => {
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: reviewerId },
+      });
+      return tx.reflectionReview.create({
+        data: {
+          reflectionId,
+          reviewerId,
+          reviewerRole,
+          reviewerName: user.name,
+          status,
+        },
+      });
+    },
     byPeriod: (studentId: string, periodId: string) =>
       tx.reflection.findUnique({
         where: { studentId_periodId: { studentId, periodId } },

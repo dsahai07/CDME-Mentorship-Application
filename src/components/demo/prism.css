@@ -1056,3 +1056,95 @@
     transition: none;
   }
 }
+
+.prism-history-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+  align-items: start;
+}
+.prism-history-detail section {
+  margin: 24px 0;
+}
+.prism-history-list {
+  display: grid;
+  gap: 20px;
+}
+.prism-history-list .button {
+  margin: 6px 0;
+}
+.prism-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.prism-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0;
+}
+.prism-photos button {
+  background: none;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px;
+  cursor: pointer;
+}
+.prism-photos img {
+  width: 120px;
+  height: 90px;
+  object-fit: cover;
+}
+.prism-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #101820ee;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+}
+.prism-lightbox img {
+  max-width: 90vw;
+  max-height: 80vh;
+  object-fit: contain;
+}
+.prism-note-form {
+  border-top: 1px solid #dce1e5;
+  padding-top: 20px;
+  margin-top: 20px;
+}
+.prism-note-form .button {
+  margin: 8px 8px 8px 0;
+}
+@media (max-width: 760px) {
+  .prism-history-detail {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prism-connected {
+  --demo-muted: #606a73;
+}
+.prism-connected > h1 {
+  margin: 18px 0;
+}
+.prism-connected > p {
+  margin: 12px 0;
+}
+
+.prism-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+}
+.prism-context .prism-field {
+  margin-bottom: 0;
+}
