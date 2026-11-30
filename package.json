@@ -6,7 +6,7 @@
     "dev": "next dev --turbopack",
     "demo": "next dev --turbopack",
     "dev:webpack": "next dev --webpack",
-    "build": "next build --webpack",
+    "build": "prisma generate && next build --webpack",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
