@@ -228,7 +228,7 @@ export async function studentProfile(actor: Actor, studentId: string) {
 export async function listMine(actor: Actor, page = 1, year?: number) {
   if (!actor.isActive || !["STUDENT", "MANAGER", "ADMIN"].includes(actor.role))
     throw new Forbidden();
-  return reflectionRepo().history(actor.id, Math.max(1, page), year);
+  return reflectionRepo().history(actor.id, Math.max(1, page), year, false);
 }
 export async function listForStudent(
   actor: Actor,
@@ -237,5 +237,10 @@ export async function listForStudent(
   year?: number,
 ) {
   await studentProfile(actor, studentId);
-  return reflectionRepo().history(studentId, Math.max(1, page), year);
+  return reflectionRepo().history(
+    studentId,
+    Math.max(1, page),
+    year,
+    ["MANAGER", "ADMIN"].includes(actor.role),
+  );
 }

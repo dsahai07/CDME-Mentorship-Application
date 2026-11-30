@@ -3,6 +3,10 @@ import { academicYear, yearLabel } from "../src/lib/academic-year";
 import {
   expectedMonths,
   groupMetrics,
+  detailedMetrics,
+  monthlyBreakdown,
+  teamComparison,
+  managerComparison,
   researchRows,
   researchCsv,
   researchFields,
@@ -83,5 +87,72 @@ describe("academic history and research projections", () => {
       );
       expect(researchCsv([], feature).split("\r\n")).toHaveLength(1);
     }
+  });
+  it("computes team comparisons, monthly breakdown, and detailed metrics", () => {
+    const students = createDemoData().students;
+    const year = academicYear();
+    const m0 = `${year}-08`;
+    const m1 = `${year}-09`;
+    students[0].division = "MELD";
+    students[0].mentor = "Jordan Ellis";
+    students[0].quads = {
+      [m0]: {
+        ...Object.values(students[0].quads)[0],
+        status: "Reviewed",
+        reviews: [
+          {
+            reviewer: "Jordan Ellis",
+            role: "Manager",
+            at: `${m0}-28T12:00:00.000Z`,
+            status: "Approved",
+            comment: "Great",
+          },
+        ],
+        comments: [
+          {
+            reviewer: "Jordan Ellis (Manager)",
+            at: `${m0}-28T12:00:00.000Z`,
+            text: "Nice work",
+          },
+        ],
+      },
+      [m1]: { ...Object.values(students[0].quads)[0], status: "Draft" },
+    };
+    students[1].division = "Composites";
+    students[1].mentor = "Taylor Chen";
+    students[1].quads = {
+      [m0]: { ...Object.values(students[1].quads)[0], status: "Submitted" },
+    };
+    const expected = {
+      [students[0].id]: [m0, m1],
+      [students[1].id]: [m0, m1],
+    };
+    const detail = detailedMetrics(students, year, expected);
+    expect(detail.submitted).toBe(2);
+    expect(detail.expected).toBe(4);
+    expect(detail.reviewed).toBe(1);
+    expect(detail.pendingReview).toBe(1);
+    expect(detail.drafts).toBe(1);
+    expect(detail.missing).toBe(1);
+    expect(detail.reviewRate).toBe(50);
+    expect(detail.totalComments).toBe(1);
+
+    const months = monthlyBreakdown(students, year, expected);
+    expect(months).toHaveLength(2);
+    expect(months[0]).toMatchObject({
+      month: m0,
+      expected: 2,
+      reviewed: 1,
+      pendingReview: 1,
+      percent: 100,
+    });
+
+    const teams = teamComparison(students, year, expected);
+    expect(teams.map((t) => t.team).sort()).toEqual(["Composites", "MELD"]);
+    const mgrs = managerComparison(students, year, expected);
+    expect(mgrs.map((m) => m.manager).sort()).toEqual([
+      "Jordan Ellis",
+      "Taylor Chen",
+    ]);
   });
 });

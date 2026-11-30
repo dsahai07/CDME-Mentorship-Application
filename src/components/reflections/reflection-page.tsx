@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MessageSquare, CheckCircle2, Clock3, ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import {
   canEditReflection,
@@ -21,6 +23,7 @@ import { ReviewActions } from "./review-actions";
 import { Pagination } from "./history-timeline";
 import { ActionButton } from "@/components/admin/entity-dialog";
 import { createBackfill } from "@/modules/reflections/actions";
+
 export async function ReflectionPage({
   periodId,
   studentId,
@@ -62,8 +65,25 @@ export async function ReflectionPage({
   const pageBase = studentId
     ? `/team/${studentId}/${periodId}`
     : `/reflections/${periodId}`;
+  const isManagerView =
+    Boolean(studentId) &&
+    Boolean(reflection) &&
+    !(actor.role === "ADMIN" && reflection?.status === "DRAFT");
+  const generalComments = thread.slice(0, 50).filter((c) => !c.promptId);
+  const totalComments = thread.length;
+
   return (
     <>
+      {studentId && (
+        <div className="review-breadcrumbs">
+          <Link className="back-link" href="/team">
+            <ArrowLeft size={14} /> Team directory
+          </Link>
+          <Link className="back-link" href={`/team/${studentId}`}>
+            {student.name}’s history
+          </Link>
+        </div>
+      )}
       <PageHeader
         eyebrow={studentId ? "MENTOR REVIEW" : "YOUR MONTHLY REFLECTION"}
         title={
@@ -73,7 +93,7 @@ export async function ReflectionPage({
         }
         description={
           studentId
-            ? "Listen to the progress. Make room for the questions."
+            ? "Review the four-quadrant summary alongside your comments and approval controls."
             : "Celebrate the work, surface the challenges, and look ahead."
         }
       >
@@ -118,30 +138,139 @@ export async function ReflectionPage({
         )}
       </div>
       {reflection ? (
-        <>
-          {studentId &&
-          !(actor.role === "ADMIN" && reflection.status === "DRAFT") ? (
-            <QuadChart
-              mode="readonly"
-              prompts={displayPrompts}
-              answers={reflection.answers}
-              comments={(id) => (
+        isManagerView ? (
+          <div className="manager-review-workspace">
+            <section
+              className="manager-quad-summary"
+              aria-label="Quad chart summary"
+            >
+              <div className="summary-bar">
+                <div>
+                  <span className="eyebrow">QUAD CHART SUMMARY</span>
+                  <h2>{period.label} submission</h2>
+                </div>
+                <div className="summary-bar-meta">
+                  {reflection.submittedAt ? (
+                    <span>
+                      <CheckCircle2 size={14} /> Submitted{" "}
+                      {dateLabel(reflection.submittedAt, "MMM d, yyyy")}
+                    </span>
+                  ) : (
+                    <span>
+                      <Clock3 size={14} /> Saved draft
+                    </span>
+                  )}
+                  <span>
+                    <MessageSquare size={14} /> {totalComments}{" "}
+                    {totalComments === 1 ? "comment" : "comments"}
+                  </span>
+                </div>
+              </div>
+              <QuadChart
+                mode="readonly"
+                compact
+                prompts={displayPrompts}
+                answers={reflection.answers}
+                comments={(id) => (
+                  <Discussion
+                    reflectionId={reflection.id}
+                    promptId={id}
+                    comments={thread
+                      .slice(0, 50)
+                      .filter((c) => c.promptId === id)}
+                    actorId={actor.id}
+                    canPrivate={privateVisible}
+                    canComment={
+                      reflection.status === "SUBMITTED" &&
+                      actor.role !== "MANAGEMENT_ADMIN"
+                    }
+                  />
+                )}
+              />
+            </section>
+            <aside
+              className="manager-comment-dock"
+              aria-label="Comments and review actions"
+            >
+              <div className="card review-status-card">
+                <span className="eyebrow">REVIEW &amp; FEEDBACK</span>
+                <div className="review-status-row">
+                  <strong>Status</strong>
+                  <Badge
+                    status={
+                      reflection.status === "SUBMITTED"
+                        ? reflection.reviewStatus
+                        : reflection.status
+                    }
+                  />
+                </div>
+                {reflection.reviewedAt && (
+                  <p className="small muted">
+                    Last reviewed {dateLabel(reflection.reviewedAt, "MMM d, yyyy · h:mm a")}
+                  </p>
+                )}
+                <p className="small muted">
+                  Read the quad chart summary on the left, then post general
+                  feedback or section-specific notes.
+                </p>
+              </div>
+              {reflection.status === "SUBMITTED" ? (
                 <Discussion
                   reflectionId={reflection.id}
-                  promptId={id}
-                  comments={thread
-                    .slice(0, 50)
-                    .filter((c) => c.promptId === id)}
+                  comments={generalComments}
                   actorId={actor.id}
                   canPrivate={privateVisible}
-                  canComment={
-                    reflection.status === "SUBMITTED" &&
-                    actor.role !== "MANAGEMENT_ADMIN"
-                  }
+                  canComment={actor.role !== "MANAGEMENT_ADMIN"}
+                />
+              ) : (
+                <div className="card review-status-card">
+                  <p className="small muted">
+                    Comments and review actions unlock once the student submits
+                    their reflection.
+                  </p>
+                </div>
+              )}
+              {(commentPage > 1 || thread.length > 50) && (
+                <Pagination
+                  base={pageBase}
+                  page={commentPage}
+                  hasMore={thread.length > 50}
                 />
               )}
-            />
-          ) : (
+              {canReview(actor, reflection, mentors) && (
+                <ReviewActions
+                  reflectionId={reflection.id}
+                  canReopen={canReopen(actor, reflection, mentors)}
+                />
+              )}
+            </aside>
+          </div>
+        ) : (
+          <>
+            {!studentId &&
+              (reflection.reviewStatus !== "NOT_REVIEWED" ||
+                totalComments > 0) && (
+                <div className="card student-feedback-banner">
+                  <div>
+                    <span className="eyebrow">MENTOR FEEDBACK</span>
+                    <strong>
+                      {reflection.reviewStatus === "REVIEWED"
+                        ? "Your reflection has been reviewed."
+                        : reflection.reviewStatus === "FOLLOW_UP"
+                          ? "Your mentor flagged this reflection for follow-up."
+                          : "Your mentor left comments on your reflection."}
+                    </strong>
+                    <p className="small muted">
+                      {totalComments}{" "}
+                      {totalComments === 1 ? "comment" : "comments"} recorded
+                      below.
+                      {reflection.reviewedAt &&
+                        ` · Updated ${dateLabel(reflection.reviewedAt, "MMM d, yyyy")}`}
+                    </p>
+                  </div>
+                  <Badge status={reflection.reviewStatus} />
+                </div>
+              )}
             <QuadEditor
               key={reflection.id}
               reflectionId={reflection.id}
@@ -151,53 +280,49 @@ export async function ReflectionPage({
               editable={editable}
               prompts={displayPrompts}
             />
-          )}
-          {!studentId && thread.some((c) => c.promptId) && (
-            <section className="section-space">
-              <h2>Feedback on your answers</h2>
-              {reflection.answers.map(
-                (a) =>
-                  thread.some((c) => c.promptId === a.promptId) && (
-                    <div key={a.promptId}>
-                      <h3>{a.promptLabelSnapshot}</h3>
-                      <Discussion
-                        reflectionId={reflection.id}
-                        promptId={a.promptId}
-                        comments={thread
-                          .slice(0, 50)
-                          .filter((c) => c.promptId === a.promptId)}
-                        actorId={actor.id}
-                        canPrivate={false}
-                        canComment={reflection.status === "SUBMITTED"}
-                      />
-                    </div>
-                  ),
-              )}
-            </section>
-          )}
-          {reflection.status === "SUBMITTED" && (
-            <Discussion
-              reflectionId={reflection.id}
-              comments={thread.slice(0, 50).filter((c) => !c.promptId)}
-              actorId={actor.id}
-              canPrivate={privateVisible}
-              canComment={actor.role !== "MANAGEMENT_ADMIN"}
-            />
-          )}
-          {(commentPage > 1 || thread.length > 50) && (
-            <Pagination
-              base={pageBase}
-              page={commentPage}
-              hasMore={thread.length > 50}
-            />
-          )}
-          {canReview(actor, reflection, mentors) && (
-            <ReviewActions
-              reflectionId={reflection.id}
-              canReopen={canReopen(actor, reflection, mentors)}
-            />
-          )}
-        </>
+            {!studentId && thread.some((c) => c.promptId) && (
+              <section className="section-space">
+                <h2>Feedback on your answers</h2>
+                <div className="section-feedback-grid">
+                  {reflection.answers.map(
+                    (a) =>
+                      thread.some((c) => c.promptId === a.promptId) && (
+                        <div className="card section-feedback-card" key={a.promptId}>
+                          <h3>{a.promptLabelSnapshot}</h3>
+                          <Discussion
+                            reflectionId={reflection.id}
+                            promptId={a.promptId}
+                            comments={thread
+                              .slice(0, 50)
+                              .filter((c) => c.promptId === a.promptId)}
+                            actorId={actor.id}
+                            canPrivate={false}
+                            canComment={reflection.status === "SUBMITTED"}
+                          />
+                        </div>
+                      ),
+                  )}
+                </div>
+              </section>
+            )}
+            {reflection.status === "SUBMITTED" && (
+              <Discussion
+                reflectionId={reflection.id}
+                comments={generalComments}
+                actorId={actor.id}
+                canPrivate={privateVisible}
+                canComment={actor.role !== "MANAGEMENT_ADMIN"}
+              />
+            )}
+            {(commentPage > 1 || thread.length > 50) && (
+              <Pagination
+                base={pageBase}
+                page={commentPage}
+                hasMore={thread.length > 50}
+              />
+            )}
+          </>
+        )
       ) : (
         <div className="empty-state">
           <h2>

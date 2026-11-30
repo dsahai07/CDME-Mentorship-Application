@@ -1,15 +1,25 @@
 import { requireUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import * as periods from "@/modules/periods";
-import { listMentees } from "@/modules/mentorship";
+import {
+  getTeamDirectory,
+  type TeamFilterStatus,
+  type TeamSort,
+} from "@/modules/mentorship";
 import { PageHeader } from "@/components/layout/page-header";
 import { PeriodSelect } from "@/components/periods/period-select";
-import { MenteeTable } from "@/components/team/mentee-table";
-import { Pagination } from "@/components/reflections/history-timeline";
+import { TeamExplorer } from "@/components/team/team-explorer";
 export default async function Team({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string; page?: string }>;
+  searchParams: Promise<{
+    period?: string;
+    page?: string;
+    q?: string;
+    division?: string;
+    status?: string;
+    sort?: string;
+  }>;
 }) {
   const actor = await requireUser();
   if (actor.role === "STUDENT") redirect("/dashboard");
@@ -19,45 +29,54 @@ export default async function Team({
     ? all.find((p) => p.id === query.period)
     : await periods.getCurrent(actor);
   const page = Math.max(1, Number(query.page) || 1);
-  const rows = current ? await listMentees(actor, current.id, page) : [];
-  const visible = rows.slice(0, 30);
+  const directory = current
+    ? await getTeamDirectory(actor, current.id, {
+        q: query.q,
+        divisionId: query.division,
+        status: (query.status as TeamFilterStatus) || "all",
+        sort: (query.sort as TeamSort) || "priority",
+        page,
+        pageSize: 25,
+      })
+    : null;
   return (
     <>
       <PageHeader
         eyebrow="GROWING TOGETHER"
         title="Your team. Their next chapter."
-        description="See where your students are, and where a conversation could help."
+        description="Search, filter by status or team, and jump straight to students waiting for feedback."
       >
         <PeriodSelect periods={all} selected={current?.id} base="/team" query />
       </PageHeader>
-      {current ? (
+      {current && directory ? (
         <>
           <div className="summary-strip">
             <strong>
-              {
-                visible.filter((s) => s.reflections[0]?.status === "SUBMITTED")
-                  .length
-              }{" "}
-              of {visible.length} submitted
+              {directory.counts.submitted} of {directory.counts.all} submitted
             </strong>
-            <span>
-              {
-                visible.filter(
-                  (s) =>
-                    s.reflections[0]?.status === "SUBMITTED" &&
-                    s.reflections[0]?.reviewStatus === "NOT_REVIEWED",
-                ).length
-              }{" "}
-              ready for review
-            </span>
-            <small>{current.label} · This page</small>
+            <span>{directory.counts.needsReview} ready for review</span>
+            {directory.counts.followUp > 0 && (
+              <span>{directory.counts.followUp} follow-up</span>
+            )}
+            <small>{current.label} · All assigned students</small>
           </div>
-          <MenteeTable students={visible} period={current} />
-          <Pagination
-            page={page}
-            hasMore={rows.length > 30}
-            base="/team"
-            query={`period=${current.id}&`}
+          <TeamExplorer
+            basePath="/team"
+            period={current}
+            counts={directory.counts}
+            divisions={directory.divisions}
+            priorityQueue={directory.priorityQueue}
+            students={directory.items}
+            totalFiltered={directory.totalFiltered}
+            page={directory.page}
+            pageSize={directory.pageSize}
+            totalPages={directory.totalPages}
+            filters={{
+              q: query.q || "",
+              divisionId: query.division || "",
+              status: (query.status as TeamFilterStatus) || "all",
+              sort: (query.sort as TeamSort) || "priority",
+            }}
           />
         </>
       ) : (

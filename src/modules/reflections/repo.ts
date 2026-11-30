@@ -104,7 +104,12 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
       tx.auditLog.create({
         data: { actorId, action, entityType: "Reflection", entityId, metadata },
       }),
-    history: (studentId: string, page: number, year?: number) =>
+    history: (
+      studentId: string,
+      page: number,
+      year?: number,
+      includePrivate = false,
+    ) =>
       tx.reflection.findMany({
         relationLoadStrategy: "join",
         where: {
@@ -122,9 +127,25 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
         },
         include: {
           period: true,
+          reviewer: { select: { name: true } },
           answers: {
             include: { prompt: true },
             orderBy: { prompt: { sortOrder: "asc" } },
+          },
+          comments: {
+            where: {
+              deletedAt: null,
+              ...(!includePrivate ? { visibility: "SHARED" as const } : {}),
+            },
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              body: true,
+              visibility: true,
+              createdAt: true,
+              promptId: true,
+              author: { select: { name: true, role: true } },
+            },
           },
         },
         orderBy: { period: { month: "desc" } },

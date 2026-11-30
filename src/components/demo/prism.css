@@ -1148,3 +1148,654 @@
 .prism-context .prism-field {
   margin-bottom: 0;
 }
+
+.prism-muted-note {
+  font-size: 12px;
+  color: #56626c;
+  margin-top: 4px;
+}
+
+.prism-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+
+.prism-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #eff2f5;
+  color: #3f4b56;
+  white-space: nowrap;
+}
+
+.prism-pill.green {
+  background: #e6f4ea;
+  color: #1f5735;
+}
+
+.prism-pill.amber {
+  background: #fdf2e0;
+  color: #774d12;
+}
+
+.prism-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 10px 0 18px;
+}
+
+.prism-detail-header h2 {
+  margin: 4px 0 0;
+}
+
+.prism-detail-subtitle {
+  font-size: 13px;
+  color: #4f5b66;
+  margin-top: 4px;
+}
+
+.prism-detail-quads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.prism-detail-quad {
+  border: 1px solid #dfe5ec;
+  border-radius: 10px;
+  background: #fbfcfd;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.prism-detail-quad-head {
+  padding: 12px 15px;
+  background: #edf2f8;
+  color: #2b4e72;
+  border-bottom: 1px solid #dce5ef;
+}
+
+.prism-detail-quad.tint-1 .prism-detail-quad-head {
+  background: #faf2e3;
+  color: #6f531b;
+  border-color: #ebe0ca;
+}
+
+.prism-detail-quad.tint-2 .prism-detail-quad-head {
+  background: #eaf3ec;
+  color: #265438;
+  border-color: #d7e7dc;
+}
+
+.prism-detail-quad.tint-3 .prism-detail-quad-head {
+  background: #f1edf8;
+  color: #594375;
+  border-color: #e3d9f0;
+}
+
+.prism-detail-quad-head span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+}
+
+.prism-detail-quad-head h3 {
+  font-size: 14px;
+  margin: 4px 0 0;
+  color: #1e242a;
+}
+
+.prism-detail-quad p {
+  padding: 14px 15px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #262c32;
+}
+
+.prism-detail-extra {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: #f8f9fb;
+  border: 1px solid #e3e7ec;
+  border-radius: 9px;
+}
+
+.prism-detail-extra h3 {
+  font-size: 12px;
+  color: #46525d;
+  margin: 0 0 6px;
+}
+
+.prism-detail-extra p {
+  font-size: 13px;
+  margin: 0;
+}
+
+.prism-detail-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prism-status-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #f7f9fb;
+  border: 1px solid #e1e6ec;
+  border-radius: 9px;
+  margin: 12px 0 18px;
+}
+
+.prism-status-banner h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.prism-review-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.prism-review-card {
+  padding: 14px 15px;
+  border: 1px solid #e1e6ec;
+  border-radius: 9px;
+  background: #fcfcfd;
+}
+
+.prism-review-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.prism-review-card-head h2,
+.prism-review-card-head h3 {
+  margin: 0;
+}
+
+.prism-review-entry {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #edf0f3;
+}
+
+.prism-review-meta {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.prism-review-meta span {
+  color: #56626c;
+  font-size: 11px;
+}
+
+.prism-review-comment {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #273038;
+}
+
+.prism-comments-section {
+  margin-top: 18px;
+}
+
+.prism-comment-stack {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 16px;
+}
+
+.prism-comment-card {
+  padding: 13px 15px;
+  border: 1px solid #e1e6eb;
+  border-left: 3px solid #bb0000;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.prism-comment-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.prism-comment-meta span {
+  font-size: 11px;
+  color: #56626c;
+}
+
+.prism-comment-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #242a30;
+}
+
+.prism-progress-summary {
+  padding: 14px 16px;
+  border: 1px solid #e1e6ec;
+  border-radius: 9px;
+  background: #f8fafb;
+  margin: 14px 0;
+}
+
+.prism-progress-summary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.prism-progress-summary progress {
+  width: 100%;
+  height: 9px;
+  accent-color: #2f7a4d;
+}
+
+.prism-rating-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.prism-rating-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #f8f9fb;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.prism-rating-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.prism-rating-bars i {
+  width: 14px;
+  height: 7px;
+  border-radius: 3px;
+  background: #dde3e9;
+  display: inline-block;
+}
+
+.prism-rating-bars i.filled {
+  background: #bb0000;
+}
+
+.prism-rating-bars b {
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.prism-history-cards {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.prism-history-card {
+  border: 1px solid #e2e6eb;
+  border-radius: 9px;
+  padding: 14px 16px;
+  background: #fbfcfd;
+}
+
+.prism-history-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.prism-history-snippet {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #4f5b66;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.prism-mini-progress {
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
+  accent-color: #2f7a4d;
+}
+
+/* Admin Graphic Dashboard */
+.prism-admin-header {
+  margin-bottom: 18px;
+}
+
+.prism-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.prism-kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px;
+}
+
+.prism-kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.prism-kpi-top h2 {
+  font-size: 15px;
+  margin: 4px 0 8px;
+}
+
+.prism-kpi-main {
+  font-size: 13px;
+  font-weight: 600;
+  color: #273038;
+  margin: 0;
+}
+
+.prism-kpi-big {
+  font-size: 32px;
+  font-weight: 700;
+  margin: 4px 0 0;
+  color: #1f252b;
+  line-height: 1.1;
+}
+
+.prism-donut {
+  flex-shrink: 0;
+}
+
+.prism-rating-box {
+  background: #f5f7f9;
+  border: 1px solid #e1e6eb;
+  border-radius: 9px;
+  padding: 10px 12px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.prism-rating-box small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.7px;
+  color: #55616d;
+}
+
+.prism-rating-box strong {
+  font-size: 22px;
+  color: #1f252b;
+}
+
+.prism-rating-box strong span {
+  font-size: 12px;
+  color: #5a6672;
+}
+
+.prism-charts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.prism-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: #4f5b66;
+}
+
+.prism-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.prism-chart-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.prism-bar-chart {
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+.prism-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-height: 190px;
+  padding-top: 12px;
+}
+
+.prism-bar-col {
+  flex: 1 1 42px;
+  min-width: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.prism-bar-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: #2f3840;
+}
+
+.prism-bar-stack {
+  width: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f3f5f7;
+}
+
+.prism-bar-seg {
+  width: 100%;
+}
+
+.prism-bar-label {
+  font-size: 11px;
+  color: #525e69;
+  font-weight: 600;
+}
+
+.prism-team-bars {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.prism-team-bar-card {
+  width: 100%;
+  text-align: left;
+  background: #fafbfc;
+  border: 1px solid #dfe5ec;
+  border-radius: 9px;
+  padding: 13px 15px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.prism-team-bar-card:hover {
+  border-color: #9da8b3;
+  background: #fff;
+}
+
+.prism-team-bar-card.selected {
+  border-color: #bb0000;
+  background: #fff9f9;
+  box-shadow: inset 3px 0 0 #bb0000;
+}
+
+.prism-team-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.prism-team-bar-head span {
+  font-size: 11px;
+  color: #56626c;
+}
+
+.prism-compare-metrics {
+  display: grid;
+  gap: 8px;
+}
+
+.prism-compare-metrics small {
+  display: block;
+  font-size: 11px;
+  color: #46525d;
+  margin-bottom: 4px;
+}
+
+.prism-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #e6eaee;
+  overflow: hidden;
+}
+
+.prism-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.prism-fill.red {
+  background: #bb0000;
+}
+
+.prism-fill.blue {
+  background: #3b6ea5;
+}
+
+.prism-fill.green {
+  background: #2f7a4d;
+}
+
+.prism-manager-section,
+.prism-student-breakdown {
+  margin-bottom: 20px;
+}
+
+.prism-manager-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.prism-manager-card {
+  border: 1px solid #e1e6eb;
+  border-radius: 9px;
+  padding: 14px;
+  background: #fafbfc;
+}
+
+.prism-inline-search input {
+  min-width: 220px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.prism-cell-bar {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+}
+
+.prism-muted-cell {
+  color: #56626c;
+  text-align: left !important;
+}
+
+.prism-staff-quad-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.prism-staff-feedback {
+  margin-top: 0;
+  position: sticky;
+  top: 20px;
+}
+
+@media (max-width: 1180px) {
+  .prism-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .prism-charts-grid,
+  .prism-staff-quad-layout {
+    grid-template-columns: 1fr;
+  }
+  .prism-staff-feedback {
+    position: static;
+  }
+}
+
+@media (max-width: 700px) {
+  .prism-kpi-grid,
+  .prism-detail-quads,
+  .prism-detail-fields,
+  .prism-review-cards {
+    grid-template-columns: 1fr;
+  }
+  .prism-inline-search input {
+    min-width: 0;
+    width: 100%;
+  }
+}

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import { workspace } from "@/modules/development/service";
 import { DevelopmentWorkflows } from "@/components/development/workflows";
+import { StudentPicker } from "@/components/team/student-picker";
 export default async function DevelopmentPage({
   params,
   searchParams,
@@ -21,25 +22,23 @@ export default async function DevelopmentPage({
     throw e;
   });
   const student = data.students[0];
+  const allStudents =
+    actor.role !== "STUDENT" ? (await workspace(actor)).students : [];
   return (
     <>
       <h1>
         {feature === "goals" ? "Goal setting" : "Performance evaluations"}
       </h1>
-      {actor.role !== "STUDENT" && (
-        <form>
-          <label>
-            Student
-            <select name="student" defaultValue={student?.id}>
-              {(await workspace(actor)).students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="button">Open student</button>
-        </form>
+      {actor.role !== "STUDENT" && allStudents.length > 0 && (
+        <StudentPicker
+          students={allStudents.map((s) => ({
+            id: s.id,
+            name: s.name,
+            division: s.division,
+          }))}
+          selectedId={student?.id}
+          basePath={`/development/${feature}`}
+        />
       )}
       {student ? (
         <DevelopmentWorkflows

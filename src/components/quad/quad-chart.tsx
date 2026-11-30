@@ -23,6 +23,7 @@ export function QuadChart({
   onChange,
   comments,
   disabled = false,
+  compact = false,
 }: {
   prompts: QuadPrompt[];
   answers: QuadAnswer[];
@@ -30,9 +31,10 @@ export function QuadChart({
   onChange?: (id: string, value: string) => void;
   comments?: (promptId: string) => React.ReactNode;
   disabled?: boolean;
+  compact?: boolean;
 }) {
   return (
-    <div className="quad-grid">
+    <div className={`quad-grid ${compact ? "quad-grid-compact" : ""}`}>
       {prompts.map((prompt, index) => {
         const answer = answers.find((a) => a.promptId === prompt.id);
         const Icon = icons[index % icons.length];

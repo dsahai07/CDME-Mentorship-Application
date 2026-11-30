@@ -33,6 +33,62 @@ export const listTeam = (
     skip: (page - 1) * 30,
     take: 31,
   });
+
+export const listTeamDirectory = async (
+  managerId: string | null,
+  periodId: string,
+) => {
+  const [period, students] = await Promise.all([
+    db.reviewPeriod.findUnique({
+      where: { id: periodId },
+      select: { id: true, label: true, dueAt: true },
+    }),
+    db.user.findMany({
+      relationLoadStrategy: "join",
+      where: {
+        role: "STUDENT",
+        isActive: true,
+        ...(managerId ? { mentors: { some: { managerId, ...active() } } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        jobTitle: true,
+        divisions: {
+          include: {
+            division: { select: { id: true, name: true } },
+          },
+        },
+        mentors: {
+          where: active(),
+          select: {
+            manager: { select: { id: true, name: true } },
+          },
+        },
+        reflections: {
+          where: { periodId },
+          select: {
+            id: true,
+            status: true,
+            reviewStatus: true,
+            submittedAt: true,
+            reviewedAt: true,
+            updatedAt: true,
+            reviewer: { select: { name: true } },
+            _count: {
+              select: {
+                comments: { where: { deletedAt: null } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  return { period, students };
+};
 export const assignments = (studentId?: string) =>
   db.mentorAssignment.findMany({
     where: studentId ? { studentId } : {},

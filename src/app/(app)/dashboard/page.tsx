@@ -16,21 +16,69 @@ import { dateLabel, daysUntil, periodStatus } from "@/lib/dates";
 import * as periods from "@/modules/periods";
 import * as reflections from "@/modules/reflections";
 import * as notifications from "@/modules/notifications";
-import { listMentees } from "@/modules/mentorship";
+import {
+  getTeamDirectory,
+  type TeamFilterStatus,
+  type TeamSort,
+} from "@/modules/mentorship";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
-import { MenteeTable } from "@/components/team/mentee-table";
-export default async function Dashboard() {
+import { TeamExplorer } from "@/components/team/team-explorer";
+
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    q?: string;
+    division?: string;
+    status?: string;
+    sort?: string;
+    page?: string;
+  }>;
+}) {
   const user = await requireUser();
   if (user.role === "RESEARCHER") redirect("/historical-data");
-  if (user.role === "MANAGEMENT_ADMIN") {
+  if (user.role === "MANAGEMENT_ADMIN" || user.role === "ADMIN") {
     const data = await workspace(user);
     return (
       <div className="prism-connected">
-        <ManagementOverview students={data.students} expected={data.expected} />
+        {user.role === "ADMIN" && (
+          <div className="admin-quick-bar">
+            <span className="eyebrow">PROGRAM ADMINISTRATION</span>
+            <div className="actions">
+              <Link className="button secondary small-button" href="/team">
+                Review student reflections <ArrowRight size={14} />
+              </Link>
+              <Link
+                className="button secondary small-button"
+                href="/admin/users"
+              >
+                Users
+              </Link>
+              <Link
+                className="button secondary small-button"
+                href="/admin/assignments"
+              >
+                Assignments
+              </Link>
+              <Link
+                className="button secondary small-button"
+                href="/admin/periods"
+              >
+                Review periods
+              </Link>
+            </div>
+          </div>
+        )}
+        <ManagementOverview
+          students={data.students}
+          expected={data.expected}
+          studentLinkBase={user.role === "ADMIN" ? "/team" : "/historical-data"}
+        />
       </div>
     );
   }
+  const query = await searchParams;
   const period = await periods.getCurrent(user);
   const [history, notices] = await Promise.all([
     reflections.listMine(user),
@@ -38,18 +86,29 @@ export default async function Dashboard() {
   ]);
   const current = history.find((r) => r.periodId === period?.id);
   const unread = notices.filter((n) => !n.readAt);
-  const team =
+  const directory =
     user.role !== "STUDENT" && period
-      ? await listMentees(user, period.id)
+      ? await getTeamDirectory(user, period.id, {
+          q: query.q,
+          divisionId: query.division,
+          status: (query.status as TeamFilterStatus) || "all",
+          sort: (query.sort as TeamSort) || "priority",
+          page: Math.max(1, Number(query.page) || 1),
+          pageSize: 20,
+        })
       : null;
+  const submissionPct =
+    directory && directory.counts.all > 0
+      ? Math.round((directory.counts.submitted / directory.counts.all) * 100)
+      : 0;
   return (
     <>
       <PageHeader
         eyebrow="YOUR MENTORSHIP WORKSPACE"
         title={`Welcome back, ${user.name.split(" ")[0]}.`}
         description={
-          team
-            ? "A little guidance can make a big difference. See how your team is doing."
+          directory
+            ? "Find students quickly, focus on reflections awaiting feedback, and keep check-ins moving."
             : "Take stock of your progress. Make space for what comes next."
         }
       >
@@ -58,50 +117,69 @@ export default async function Dashboard() {
           {dateLabel(new Date(), "EEEE, MMMM d")}
         </span>
       </PageHeader>
-      {team && period ? (
+      {directory && period ? (
         <>
-          <div className="stats-grid">
+          <div className="stats-grid stats-grid-4">
             <div className="stat-card">
-              <span>Students on this page</span>
-              <strong>{Math.min(team.length, 30)}</strong>
-              <small>Your mentorship community</small>
+              <span>Assigned mentees</span>
+              <strong>{directory.counts.all}</strong>
+              <small>Active across your teams</small>
             </div>
             <div className="stat-card">
               <span>Reflections submitted</span>
               <strong>
-                {
-                  team
-                    .slice(0, 30)
-                    .filter((s) => s.reflections[0]?.status === "SUBMITTED")
-                    .length
-                }
-                <em> / {Math.min(team.length, 30)}</em>
+                {directory.counts.submitted}
+                <em> / {directory.counts.all}</em>
               </strong>
-              <small>{period.label}</small>
+              <div className="stat-progress" aria-hidden="true">
+                <div style={{ width: `${submissionPct}%` }} />
+              </div>
+              <small>
+                {submissionPct}% for {period.label}
+              </small>
             </div>
             <div className="stat-card">
               <span>Ready for review</span>
+              <strong>{directory.counts.needsReview}</strong>
+              <small>
+                {directory.counts.followUp > 0
+                  ? `+ ${directory.counts.followUp} flagged follow-up`
+                  : "Conversations waiting to happen"}
+              </small>
+            </div>
+            <div className="stat-card">
+              <span>Reviewed</span>
               <strong>
-                {
-                  team
-                    .slice(0, 30)
-                    .filter(
-                      (s) =>
-                        s.reflections[0]?.status === "SUBMITTED" &&
-                        s.reflections[0]?.reviewStatus === "NOT_REVIEWED",
-                    ).length
-                }
+                {directory.counts.reviewed}
+                <em> / {directory.counts.submitted}</em>
               </strong>
-              <small>Conversations waiting to happen</small>
+              <small>Completed this period</small>
             </div>
           </div>
           <div className="section-heading">
-            <h2>Your team at a glance</h2>
+            <h2>Find &amp; review your students</h2>
             <Link className="text-link" href="/team">
-              View my team <ArrowRight size={15} />
+              Full team directory <ArrowRight size={15} />
             </Link>
           </div>
-          <MenteeTable students={team.slice(0, 30)} period={period} />
+          <TeamExplorer
+            basePath="/dashboard"
+            period={period}
+            counts={directory.counts}
+            divisions={directory.divisions}
+            priorityQueue={directory.priorityQueue}
+            students={directory.items}
+            totalFiltered={directory.totalFiltered}
+            page={directory.page}
+            pageSize={directory.pageSize}
+            totalPages={directory.totalPages}
+            filters={{
+              q: query.q || "",
+              divisionId: query.division || "",
+              status: (query.status as TeamFilterStatus) || "all",
+              sort: (query.sort as TeamSort) || "priority",
+            }}
+          />
         </>
       ) : (
         <section className="dashboard-hero">

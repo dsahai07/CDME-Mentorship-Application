@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Users } from "lucide-react";
+import { ArrowUpRight, MessageSquare, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { dateLabel } from "@/lib/dates";
 type Mentee = {
@@ -11,22 +11,28 @@ type Mentee = {
     status: string;
     reviewStatus: string;
     submittedAt: Date | null;
+    reviewer?: { name: string } | null;
+    _count?: { comments: number };
   }[];
   divisions: { division: { name: string } }[];
 };
 export function MenteeTable({
   students,
   period,
+  emptyTitle = "No students assigned yet.",
+  emptyBody = "An administrator can connect you with your mentees.",
 }: {
   students: Mentee[];
   period: { id: string; dueAt: Date };
+  emptyTitle?: string;
+  emptyBody?: string;
 }) {
   if (!students.length)
     return (
       <div className="empty-state">
         <Users size={32} />
-        <h2>No students assigned yet.</h2>
-        <p>An administrator can connect you with your mentees.</p>
+        <h2>{emptyTitle}</h2>
+        <p>{emptyBody}</p>
       </div>
     );
   return (
@@ -35,9 +41,10 @@ export function MenteeTable({
         <thead>
           <tr>
             <th>Student</th>
-            <th>Division</th>
+            <th>Team</th>
             <th>Submission</th>
             <th>Review</th>
+            <th>Comments</th>
             <th>Submitted</th>
             <th>
               <span className="sr-only">Open</span>
@@ -47,6 +54,11 @@ export function MenteeTable({
         <tbody>
           {students.map((s) => {
             const r = s.reflections[0];
+            const commentCount = r?._count?.comments ?? 0;
+            const actionLabel =
+              r?.status === "SUBMITTED" && r.reviewStatus === "NOT_REVIEWED"
+                ? "Review"
+                : "Open";
             return (
               <tr key={s.id}>
                 <td>
@@ -75,9 +87,24 @@ export function MenteeTable({
                 </td>
                 <td>
                   {r?.status === "SUBMITTED" ? (
-                    <Badge status={r.reviewStatus} />
+                    <div className="review-cell">
+                      <Badge status={r.reviewStatus} />
+                      {r.reviewer?.name && (
+                        <small className="muted block">{r.reviewer.name}</small>
+                      )}
+                    </div>
                   ) : (
                     <span className="muted">—</span>
+                  )}
+                </td>
+                <td>
+                  {commentCount > 0 ? (
+                    <span className="comment-count-pill">
+                      <MessageSquare size={12} />
+                      {commentCount}
+                    </span>
+                  ) : (
+                    <span className="muted">0</span>
                   )}
                 </td>
                 <td className="small muted">
@@ -87,11 +114,12 @@ export function MenteeTable({
                 </td>
                 <td>
                   <Link
-                    className="icon-link"
+                    className="button secondary small-button"
                     aria-label={`Open ${s.name} reflection`}
                     href={`/team/${s.id}/${period.id}`}
                   >
-                    <ArrowUpRight size={18} />
+                    {actionLabel}
+                    <ArrowUpRight size={14} />
                   </Link>
                 </td>
               </tr>

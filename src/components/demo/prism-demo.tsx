@@ -542,6 +542,145 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
     });
     notify("Quad chart submitted. Switch to Staff / mentor to review it.");
   }
+  if (role === "staff") {
+    return (
+      <>
+        <Heading
+          eyebrow="01 / MENTOR REVIEW"
+          title={`${student.name}’s quad chart summary`}
+          text={`A quick, scannable snapshot for ${monthLabel(period)} alongside your feedback.`}
+        />
+        <div className="prism-staff-quad-layout">
+          <section className="prism-panel prism-quad-summary-panel">
+            <div className="prism-detail-header">
+              <div>
+                <span className="eyebrow">PROJECT</span>
+                <h2>{quad.project || "Untitled project"}</h2>
+                <p className="prism-muted-note">
+                  {quad.submittedAt
+                    ? `Submitted ${new Date(quad.submittedAt).toLocaleString()}`
+                    : quad.status === "Draft"
+                      ? "Student draft — not yet submitted"
+                      : "Submitted"}
+                </p>
+              </div>
+              <span
+                className={`prism-badge ${quad.status === "Reviewed" ? "green" : ""}`}
+              >
+                {quad.status}
+              </span>
+            </div>
+            <div className="prism-detail-quads">
+              {quadFields.map((field, index) => (
+                <section
+                  className={`prism-detail-quad tint-${index}`}
+                  key={field.key}
+                >
+                  <div className="prism-detail-quad-head">
+                    <span>0{index + 1}</span>
+                    <h3>{field.title}</h3>
+                  </div>
+                  <p className="prism-preserve">
+                    {quad[field.key] || "The student has not added an update yet."}
+                  </p>
+                </section>
+              ))}
+            </div>
+          </section>
+
+          <section className="prism-panel prism-feedback prism-staff-feedback">
+            <h2>Mentor feedback &amp; comments</h2>
+            {(quad.reviews?.length || quad.comments?.length) ? (
+              <div className="prism-comment-stack">
+                {quad.reviews?.map((r, i) => (
+                  <div className="prism-review-card" key={`rev-${i}`}>
+                    <div className="prism-review-card-head">
+                      <strong>{r.role} review · {r.status}</strong>
+                      <span className="prism-muted-note">
+                        {r.reviewer} · {new Date(r.at).toLocaleString()}
+                      </span>
+                    </div>
+                    {r.comment && (
+                      <p className="prism-preserve prism-review-comment">
+                        {r.comment}
+                      </p>
+                    )}
+                  </div>
+                ))}
+                {quad.comments?.map((c, i) => (
+                  <div className="prism-comment-card" key={`com-${i}`}>
+                    <div className="prism-comment-meta">
+                      <strong>{c.reviewer}</strong>
+                      <span>{new Date(c.at).toLocaleString()}</span>
+                    </div>
+                    <p className="prism-preserve">{c.text}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <label htmlFor="quad-feedback">
+              Feedback for {student.name.split(" ")[0]}
+            </label>
+            <textarea
+              id="quad-feedback"
+              maxLength={5000}
+              value={quad.feedback}
+              placeholder="Recognize progress and offer specific support…"
+              onChange={(e) => change({ feedback: e.target.value })}
+            />
+            <div className="prism-actions">
+              <p>Feedback is visible in the student view.</p>
+              <div className="prism-form-buttons">
+                <button
+                  className="button secondary"
+                  disabled={!quad.feedback.trim()}
+                  onClick={() => {
+                    change({
+                      comments: [
+                        ...(quad.comments ?? []),
+                        {
+                          reviewer: `${student.mentor} (Manager)`,
+                          at: new Date().toISOString(),
+                          text: quad.feedback,
+                        },
+                      ],
+                    });
+                    notify("Comment posted. Approval status is unchanged.");
+                  }}
+                >
+                  Post comment
+                </button>
+                <button
+                  className="button"
+                  disabled={quad.status !== "Submitted"}
+                  onClick={() => {
+                    change({
+                      status: "Reviewed",
+                      reviews: [
+                        ...(quad.reviews ?? []),
+                        {
+                          role: "Manager",
+                          reviewer: student.mentor,
+                          status: "Approved",
+                          at: new Date().toISOString(),
+                          comment: quad.feedback,
+                        },
+                      ],
+                    });
+                    notify(
+                      "Quad chart marked reviewed. Feedback is available to the student.",
+                    );
+                  }}
+                >
+                  Mark reviewed <Check size={16} />
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <Heading
@@ -582,11 +721,7 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
                 required
                 maxLength={5000}
                 readOnly={!editable}
-                placeholder={
-                  role === "staff"
-                    ? "The student has not added an update yet."
-                    : "Add your update…"
-                }
+                placeholder="Add your update…"
                 value={quad[field.key]}
                 onChange={(e) => change({ [field.key]: e.target.value })}
               />
@@ -597,16 +732,14 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
           <p>
             {editable
               ? "Your draft saves as you type. Submit when it is ready for your mentor."
-              : quad.status === "Draft"
-                ? "Student draft. Switch to Student to add an update."
-                : "Submitted charts stay read-only until reopened for editing."}
+              : "Submitted charts stay read-only until reopened for editing."}
           </p>
           {editable && (
             <button className="button" type="submit">
               Submit quad chart <ArrowRight size={16} />
             </button>
           )}
-          {role === "student" && quad.status !== "Draft" && (
+          {quad.status !== "Draft" && (
             <button
               type="button"
               className="button secondary"
@@ -624,66 +757,34 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
       </form>
       <section className="prism-panel prism-feedback">
         <h2>Mentor feedback</h2>
-        {role === "staff" ? (
-          <>
-            <label htmlFor="quad-feedback">
-              Feedback for {student.name.split(" ")[0]}
-            </label>
-            <textarea
-              id="quad-feedback"
-              maxLength={5000}
-              value={quad.feedback}
-              placeholder="Recognize progress and offer specific support…"
-              onChange={(e) => change({ feedback: e.target.value })}
-            />
-            <div className="prism-actions">
-              <p>Feedback is visible in the student view.</p>
-              <button
-                className="button secondary"
-                disabled={!quad.feedback.trim()}
-                onClick={() => {
-                  change({
-                    comments: [
-                      ...(quad.comments ?? []),
-                      {
-                        reviewer: `${student.mentor} (Manager)`,
-                        at: new Date().toISOString(),
-                        text: quad.feedback,
-                      },
-                    ],
-                  });
-                  notify("Comment posted. Approval status is unchanged.");
-                }}
+        {quad.reviews?.length ? (
+          <div className="prism-pill-group" style={{ marginBottom: 14 }}>
+            {quad.reviews.map((r, i) => (
+              <span
+                key={i}
+                className={`prism-badge ${r.status === "Approved" ? "green" : ""}`}
               >
-                Post comment
-              </button>
-              <button
-                className="button"
-                disabled={quad.status !== "Submitted"}
-                onClick={() => {
-                  change({
-                    status: "Reviewed",
-                    reviews: [
-                      ...(quad.reviews ?? []),
-                      {
-                        role: "Manager",
-                        reviewer: student.mentor,
-                        status: "Approved",
-                        at: new Date().toISOString(),
-                        comment: quad.feedback,
-                      },
-                    ],
-                  });
-                  notify(
-                    "Quad chart marked reviewed. Feedback is available to the student.",
-                  );
-                }}
-              >
-                Mark reviewed <Check size={16} />
-              </button>
-            </div>
-          </>
-        ) : (
+                {r.role}: {r.status} · {r.reviewer}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {quad.comments?.length ? (
+          <div className="prism-comment-stack">
+            {quad.comments.map((c, i) => (
+              <div className="prism-comment-card" key={i}>
+                <div className="prism-comment-meta">
+                  <strong>{c.reviewer}</strong>
+                  <span>{new Date(c.at).toLocaleString()}</span>
+                </div>
+                <p className="prism-preserve">{c.text}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {(!quad.comments?.length ||
+          (quad.feedback &&
+            !quad.comments.some((c) => c.text === quad.feedback))) && (
           <p className="prism-preserve">
             {quad.feedback ||
               "Your mentor’s feedback will appear here after your check-in."}
