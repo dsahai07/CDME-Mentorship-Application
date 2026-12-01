@@ -7,6 +7,7 @@ import {
 } from "@/lib/policy";
 import { AppError, Conflict, Forbidden, NotFound } from "@/lib/errors";
 import { periodStatus } from "@/lib/dates";
+import { photoMimeType, validatePhotoDataUrl } from "@/lib/photos";
 import { reflectionRepo, transaction } from "./repo";
 import { reviewSchema, saveSchema } from "./schema";
 export async function get(actor: Actor, id: string) {
@@ -60,6 +61,14 @@ export async function saveDraft(actor: Actor, input: unknown, submit = false) {
     const prompts = await repo.prompts();
     if (data.answers.some((a) => !prompts.some((p) => p.id === a.promptId)))
       throw new AppError("The prompts have changed. Reload before saving.");
+    if (data.attachments) {
+      if (
+        new Set(data.attachments.map((a) => a.id)).size !==
+        data.attachments.length
+      )
+        throw new AppError("Duplicate attachment IDs are not allowed.");
+      data.attachments.forEach((a) => validatePhotoDataUrl(a.data));
+    }
     const merged = new Map(row.answers.map((a) => [a.promptId, a.body]));
     data.answers.forEach((a) => merged.set(a.promptId, a.body));
     if (submit) {
@@ -101,6 +110,17 @@ export async function saveDraft(actor: Actor, input: unknown, submit = false) {
         answer.body,
         prompts.find((p) => p.id === answer.promptId)!.label,
       );
+    if (data.attachments !== undefined) {
+      await repo.replaceAttachments(
+        row.id,
+        data.attachments.map((a) => ({
+          id: a.id,
+          name: a.name,
+          mimeType: photoMimeType(a.data),
+          data: a.data,
+        })),
+      );
+    }
     if (submit) {
       for (const prompt of prompts)
         await repo.answer(

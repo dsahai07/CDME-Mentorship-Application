@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { listMine } from "@/modules/reflections";
 import { PageHeader } from "@/components/layout/page-header";
@@ -11,6 +12,8 @@ export default async function History({
   searchParams: Promise<{ year?: string; page?: string }>;
 }) {
   const user = await requireUser();
+  if (!["STUDENT", "MANAGER", "ADMIN"].includes(user.role))
+    redirect("/historical-data");
   const query = await searchParams;
   const page = Math.max(1, Number(query.page) || 1),
     year = /^\d{4}$/.test(query.year || "") ? Number(query.year) : undefined;

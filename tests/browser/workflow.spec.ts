@@ -139,6 +139,9 @@ test("admin assignment → student autosave/submit → private manager review �
   await page
     .getByLabel("What I learned", { exact: true })
     .fill("Document measurements while the setup is fresh.");
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Saved/ }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Submit reflection", exact: true })
     .click();
@@ -161,6 +164,9 @@ test("admin assignment → student autosave/submit → private manager review �
   await expect(
     page.getByText("Shared encouragement from your mentor.", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByLabel("Comment on reflection", { exact: true }),
+  ).toHaveValue("");
   await page
     .locator(".discussion.card")
     .getByLabel("Comment visibility")
@@ -211,7 +217,8 @@ test("admin assignment → student autosave/submit → private manager review �
   ).toBe(true);
   await page.screenshot({ path: "reports/student-mobile.png", fullPage: true });
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("link", { name: "My history" }).click();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("link", { name: "View history" }).click();
   await expect(
     page.getByRole("heading", { name: "Every month tells a story." }),
   ).toBeVisible();

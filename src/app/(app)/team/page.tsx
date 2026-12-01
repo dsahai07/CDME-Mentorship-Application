@@ -22,7 +22,7 @@ export default async function Team({
   }>;
 }) {
   const actor = await requireUser();
-  if (actor.role === "STUDENT") redirect("/dashboard");
+  if (!["MANAGER", "ADMIN"].includes(actor.role)) redirect("/dashboard");
   const query = await searchParams;
   const all = await periods.list(actor);
   const current = query.period

@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { AppError } from "@/lib/errors";
 import { studentProfile, listForStudent } from "@/modules/reflections";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -16,8 +18,13 @@ export default async function Student({
   const actor = await requireUser();
   const { studentId } = await params;
   const page = Math.max(1, Number((await searchParams).page) || 1);
-  const user = await studentProfile(actor, studentId);
-  const history = await listForStudent(actor, studentId, page);
+  const [user, history] = await Promise.all([
+    studentProfile(actor, studentId),
+    listForStudent(actor, studentId, page),
+  ]).catch((error) => {
+    if (error instanceof AppError) notFound();
+    throw error;
+  });
   return (
     <>
       <Link className="back-link" href="/team">

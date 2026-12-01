@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Goal } from "./data";
-import { photoSchema } from "./data";
+import { MAX_NOTE_PHOTOS, readPhotoFiles } from "@/lib/photos";
 import { Photos, ProgressHistory } from "./history";
 
 export function ProgressNote({
@@ -55,36 +55,12 @@ export function ProgressNote({
               const files = Array.from(e.target.files ?? []);
               e.target.value = "";
               setError("");
-              if (files.length + photos.length > 3) {
-                setError("Attach up to three photos per note.");
-                return;
-              }
               setLoading(true);
               try {
-                const added = await Promise.all(
-                  files.map(async (file) => {
-                    if (
-                      !/^image\/(png|jpeg|webp)$/.test(file.type) ||
-                      file.size > 500000
-                    )
-                      throw new Error(
-                        "Use PNG, JPEG, or WebP images up to 500 KB each.",
-                      );
-                    const data = await new Promise<string>(
-                      (resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = () => resolve(String(reader.result));
-                        reader.onerror = () =>
-                          reject(new Error("This image could not be read."));
-                        reader.readAsDataURL(file);
-                      },
-                    );
-                    return photoSchema.parse({
-                      id: crypto.randomUUID(),
-                      name: file.name,
-                      data,
-                    });
-                  }),
+                const added = await readPhotoFiles(
+                  files,
+                  photos.length,
+                  MAX_NOTE_PHOTOS,
                 );
                 setPhotos((previous) => [...previous, ...added]);
               } catch (e) {

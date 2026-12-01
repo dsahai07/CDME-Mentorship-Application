@@ -15,6 +15,8 @@ import {
   researchRows,
   researchCsv,
   researchFields,
+  buildResearchAnalytics,
+  MIN_REPORTABLE_COHORT,
 } from "../src/lib/prism-reporting";
 import {
   createDemoData,
@@ -196,5 +198,78 @@ describe("academic history and research projections", () => {
 
     const devonCur = getYearEvaluationState(students[3], curYear);
     expect(devonCur.publishedEvaluation?.id).toBe("devon-eval-1");
+  });
+  it("computes anonymized researcher analytics, IDEALS category trends, and small-group suppression", () => {
+    const base = createDemoData().students;
+    const year = academicYear();
+    const expected = Object.fromEntries(
+      base.map((s) => [s.id, expectedMonths(year, `${year}-11`)]),
+    );
+    // Attach sensitive comments/photos to ensure researcher analytics excludes them
+    const firstQuadKey = Object.keys(base[0].quads)[0];
+    base[0].quads[firstQuadKey].photos = [
+      {
+        id: "quad-photo-1",
+        name: "SecretSpecimen.png",
+        data: "data:image/png;base64,AAAA",
+      },
+    ];
+    base[0].quads[firstQuadKey].challenges = "CONFIDENTIAL_BLOCKER_TEXT";
+
+    const full = buildResearchAnalytics(base, year, expected, "");
+    expect(full.suppressed).toBe(false);
+    expect(full.studentCount).toBe(5);
+    const serialized = JSON.stringify(full);
+    expect(serialized).not.toMatch(
+      /Alex|Rivera|Jordan|Marcus|SecretSpecimen|CONFIDENTIAL_BLOCKER_TEXT|data:image|alex|devon/,
+    );
+    // Single-student team (< MIN_REPORTABLE_COHORT) is suppressed
+    const smallTeam = buildResearchAnalytics(base, year, expected, "MELD");
+    expect(smallTeam.suppressed).toBe(true);
+    expect(smallTeam.summary).toBeNull();
+    expect(smallTeam.monthly).toEqual([]);
+
+    // Complementary suppression: 4 in Team A leaves 1 in Team B -> both Team A and Team B suppressed
+    const five = base.map((s, idx) => ({
+      ...s,
+      division: idx < 4 ? "TeamAlpha" : "TeamBeta",
+    }));
+    const alpha = buildResearchAnalytics(five, year, expected, "TeamAlpha");
+    expect(alpha.suppressed).toBe(true);
+    expect(alpha.summary).toBeNull();
+
+    // Two cohorts each >= MIN_REPORTABLE_COHORT with completed evaluations expose IDEALS trends
+    const six = [...base, { ...base[0], id: "extra" }].map((s, idx) => ({
+      ...s,
+      division: idx < MIN_REPORTABLE_COHORT ? "TeamOne" : "TeamTwo",
+      evaluations: [
+        {
+          id: `eval-${idx}`,
+          period: `${year}-11`,
+          academicYear: year,
+          schoolYear: schoolYearKey(year),
+          publishedAt: `${year}-11-20T12:00:00.000Z`,
+          reviewer: "Manager Name",
+          ratings: [4, 3, 2, 4, 3, 4, 3],
+          strengths: "SECRET_STRENGTH",
+          improvement: "SECRET_IMPROVEMENT",
+          nextSteps: "SECRET_NEXT",
+          accomplishments: "SECRET_ACC",
+          goals: [],
+        },
+      ],
+    }));
+    const teamOne = buildResearchAnalytics(six, year, expected, "TeamOne");
+    expect(teamOne.suppressed).toBe(false);
+    expect(teamOne.summary?.evalSuppressed).toBe(false);
+    expect(teamOne.idealsCategories).toHaveLength(7);
+    expect(teamOne.idealsCategories[0]).toMatchObject({
+      category: "Communication",
+      avgManagerScore: 4,
+      master: 3,
+    });
+    expect(JSON.stringify(teamOne)).not.toMatch(
+      /SECRET_|Manager Name|extra/,
+    );
   });
 });

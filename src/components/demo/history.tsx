@@ -266,6 +266,12 @@ export function HistoricalDetail({
               <p className="prism-preserve">{a.body}</p>
             </section>
           ))}
+        {q.photos && q.photos.length > 0 && (
+          <section className="prism-detail-extra">
+            <h3>Attached images ({q.photos.length})</h3>
+            <Photos photos={q.photos} />
+          </section>
+        )}
       </>
     );
     right = (
@@ -625,7 +631,14 @@ export function HistoricalData({
         )}
       </div>
       {!student ? (
-        <p>No students in your scope.</p>
+        <div className="empty-state">
+          <h2>No students in your scope.</h2>
+          <p className="prism-muted-note">
+            {students.length === 0
+              ? "You currently have no assigned students. An administrator can connect mentees to your account."
+              : "No students match the selected filters."}
+          </p>
+        </div>
       ) : record ? (
         <>
           <button className="button secondary" onClick={() => setRecord(null)}>
@@ -882,7 +895,7 @@ export function ResearchDemo({ students }: { students: Student[] }) {
   );
 }
 
-function DonutGauge({
+export function DonutGauge({
   percent,
   label,
   tone = "#bb0000",

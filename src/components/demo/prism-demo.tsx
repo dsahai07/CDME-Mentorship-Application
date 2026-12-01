@@ -56,7 +56,13 @@ import {
   ReviewHistory,
   ProgressHistory,
 } from "./history";
+import { ResearchOverview } from "./research-overview";
+import { buildResearchAnalytics, expectedMonths } from "@/lib/prism-reporting";
 import { ProgressNote } from "./progress-note";
+import {
+  QuadAttachmentsField,
+  QuadAttachmentsGallery,
+} from "@/components/quad/quad-attachments";
 import { GoalTimelineChart, WorkflowStepper } from "./stepper";
 import {
   CompetencyInfoButton,
@@ -81,6 +87,7 @@ export function PrismDemo() {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, serverSnapshot);
   const [view, setView] = useState<View>("overview");
   const [role, setRole] = useState<Role>("student");
+  const [managerName, setManagerName] = useState("Jordan Ellis");
   const [studentId, setStudentId] = useState("alex");
   const [period, setPeriod] = useState(currentPeriod);
   const [notice, setNotice] = useState("");
@@ -92,23 +99,43 @@ export function PrismDemo() {
         <h1>Opening your workspace…</h1>
       </main>
     );
-  const student =
-    snapshot.data.students.find((s) => s.id === studentId) ??
-    snapshot.data.students[0];
-  const currentQuad = student.quads[period] ?? blankQuad();
+  const availableManagers = [
+    ...new Set([
+      ...snapshot.data.students.flatMap((s) =>
+        s.mentor.split(" · ").map((m) => m.trim()),
+      ),
+      "Taylor Chen",
+    ]),
+  ]
+    .filter(Boolean)
+    .sort();
+  const visibleStudents =
+    role === "staff"
+      ? snapshot.data.students.filter((s) =>
+          s.mentor
+            .split(" · ")
+            .map((m) => m.trim())
+            .includes(managerName),
+        )
+      : snapshot.data.students;
+  const activeStudent =
+    role === "staff"
+      ? (visibleStudents.find((s) => s.id === studentId) ?? visibleStudents[0])
+      : (snapshot.data.students.find((s) => s.id === studentId) ??
+        snapshot.data.students[0]);
+  const student = activeStudent;
+  const currentQuad = student ? (student.quads[period] ?? blankQuad()) : blankQuad();
   const navigate = (next: View) => {
     setView(next);
     setNotice("");
   };
   const switchRole = (nextRole: Role) => {
     setRole(nextRole);
-    if (nextRole === "researcher") setView("history");
-    else if (
-      nextRole === "management" ||
-      role === "researcher" ||
-      role === "management"
-    )
+    if (nextRole === "management" || nextRole === "researcher") {
       setView("overview");
+    } else if (role === "researcher" || role === "management") {
+      setView("overview");
+    }
     setNotice("");
   };
   function exportDemo() {
@@ -147,11 +174,9 @@ export function PrismDemo() {
         <nav aria-label="Demo navigation">
           {navigation
             .filter((n) =>
-              role === "researcher"
-                ? n.id === "history"
-                : role === "management"
-                  ? ["overview", "history"].includes(n.id)
-                  : true,
+              role === "researcher" || role === "management"
+                ? ["overview", "history"].includes(n.id)
+                : true,
             )
             .map(({ id, label, icon: Icon }) => (
               <button
@@ -217,20 +242,53 @@ export function PrismDemo() {
         <main id="prism-main" className="prism-main">
           {role !== "researcher" && role !== "management" && (
             <div className="prism-context">
+              {role === "staff" && (
+                <label>
+                  Manager account
+                  <select
+                    aria-label="Manager account"
+                    value={managerName}
+                    onChange={(e) => {
+                      const nextManager = e.target.value;
+                      setManagerName(nextManager);
+                      const firstMatch = snapshot.data.students.find((s) =>
+                        s.mentor
+                          .split(" · ")
+                          .map((m) => m.trim())
+                          .includes(nextManager),
+                      );
+                      setStudentId(firstMatch?.id ?? "");
+                      setNotice("");
+                    }}
+                  >
+                    {availableManagers.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 Student profile
                 <select
-                  value={student.id}
+                  aria-label="Student profile"
+                  value={student?.id ?? ""}
+                  disabled={visibleStudents.length === 0}
                   onChange={(e) => {
                     setStudentId(e.target.value);
                     setNotice("");
                   }}
                 >
-                  {snapshot.data.students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.division})
-                    </option>
-                  ))}
+                  {visibleStudents.length ? (
+                    visibleStudents.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.division})
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">No assigned students</option>
+                  )}
                 </select>
               </label>
               {view !== "evaluations" && (
@@ -294,16 +352,60 @@ export function PrismDemo() {
               }}
             />
           )}
-          {role === "researcher" && (
-            <ResearchDemo students={snapshot.data.students} />
+          {role === "researcher" && view === "overview" && (
+            <ResearchOverview
+              mode="local"
+              initial={buildResearchAnalytics(
+                snapshot.data.students,
+                academicYear(),
+                Object.fromEntries(
+                  snapshot.data.students.map((s) => [
+                    s.id,
+                    expectedMonths(academicYear(), currentPeriod()),
+                  ]),
+                ),
+              )}
+              onComputeLocal={(yr, team) =>
+                buildResearchAnalytics(
+                  snapshot.data.students,
+                  yr,
+                  Object.fromEntries(
+                    snapshot.data.students.map((s) => [
+                      s.id,
+                      expectedMonths(yr, currentPeriod()),
+                    ]),
+                  ),
+                  team,
+                )
+              }
+              onOpenExport={() => navigate("history")}
+            />
+          )}
+          {role === "researcher" && view === "history" && (
+            <>
+              <div style={{ marginBottom: 12 }}>
+                <button
+                  type="button"
+                  className="button secondary small-button"
+                  onClick={() => navigate("overview")}
+                >
+                  Analytics dashboard
+                </button>
+              </div>
+              <ResearchDemo students={snapshot.data.students} />
+            </>
           )}
           {view === "history" && role !== "researcher" && (
             <HistoricalData
-              students={role === "student" ? [student] : snapshot.data.students}
-              selectedStudent={role === "student" ? student.id : undefined}
+              students={
+                role === "student" && student
+                  ? [student]
+                  : visibleStudents
+              }
+              selectedStudent={role === "student" ? student?.id : undefined}
             />
           )}
-          {view === "overview" && role === "student" && (
+          {view === "overview" && role === "student" && student && (
             <StudentOverviewDashboard
               student={student}
               period={period}
@@ -313,8 +415,8 @@ export function PrismDemo() {
           )}
           {view === "overview" && role === "staff" && (
             <ManagerOverviewDashboard
-              students={snapshot.data.students}
-              activeStudentId={student.id}
+              students={visibleStudents}
+              activeStudentId={student?.id ?? ""}
               period={period}
               onSelectStudent={(id, targetView) => {
                 setStudentId(id);
@@ -322,7 +424,19 @@ export function PrismDemo() {
               }}
             />
           )}
-          {view === "quads" && (role === "student" || role === "staff") && (
+          {role === "staff" &&
+            !student &&
+            ["quads", "goals", "evaluations"].includes(view) && (
+              <div className="empty-state">
+                <h2>No students assigned yet.</h2>
+                <p className="prism-muted-note">
+                  {managerName} currently has no assigned mentees. Switch to
+                  another manager account or ask an administrator for
+                  assignments.
+                </p>
+              </div>
+            )}
+          {view === "quads" && (role === "student" || role === "staff") && student && (
             <QuadEditor
               key={`${student.id}-${period}-${role}`}
               student={student}
@@ -331,7 +445,7 @@ export function PrismDemo() {
               notify={setNotice}
             />
           )}
-          {view === "goals" && (role === "student" || role === "staff") && (
+          {view === "goals" && (role === "student" || role === "staff") && student && (
             <Goals
               key={`${student.id}-${role}`}
               student={student}
@@ -340,7 +454,8 @@ export function PrismDemo() {
             />
           )}
           {view === "evaluations" &&
-            (role === "student" || role === "staff") && (
+            (role === "student" || role === "staff") &&
+            student && (
               <Evaluations
                 key={`${student.id}-${role}`}
                 student={student}
@@ -551,6 +666,11 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
                 </section>
               ))}
             </div>
+            {quad.photos && quad.photos.length > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <QuadAttachmentsGallery photos={quad.photos} />
+              </div>
+            )}
           </section>
 
           <section className="prism-panel prism-feedback prism-staff-feedback">
@@ -718,6 +838,11 @@ function QuadEditor({ student, period, role, notify }: WorkflowProps) {
             );
           })}
         </div>
+        <QuadAttachmentsField
+          photos={quad.photos ?? []}
+          editable={editable}
+          onChange={(next) => change({ photos: next })}
+        />
         <div className="prism-actions">
           <p>
             {editable
@@ -1241,9 +1366,9 @@ export function Evaluations({
   const published = yearState.publishedEvaluation;
   const selfAssessment = yearState.selfAssessment
     ? {
-        ...yearState.selfAssessment,
-        ratings: normalizeRatings(yearState.selfAssessment.ratings, null),
-      }
+      ...yearState.selfAssessment,
+      ratings: normalizeRatings(yearState.selfAssessment.ratings, null),
+    }
     : null;
   const rawDraft = yearState.draft ?? blankEvaluation();
   const draft = {
@@ -1263,7 +1388,7 @@ export function Evaluations({
 
   const evalStep =
     published?.calibration?.managerSigned &&
-    published.calibration.studentSigned
+      published.calibration.studentSigned
       ? 4
       : published?.outlookMeeting
         ? 3
@@ -1406,15 +1531,15 @@ export function Evaluations({
       evaluations: s.evaluations.map((e) =>
         e.id === evalId
           ? {
-              ...e,
-              outlookMeeting: {
-                scheduledAt: new Date().toISOString(),
-                timeSlot: outlookDraft.timeSlot,
-                locationOrLink: outlookDraft.locationOrLink,
-                organizer: s.mentor,
-                status: "Scheduled",
-              },
-            }
+            ...e,
+            outlookMeeting: {
+              scheduledAt: new Date().toISOString(),
+              timeSlot: outlookDraft.timeSlot,
+              locationOrLink: outlookDraft.locationOrLink,
+              organizer: s.mentor,
+              status: "Scheduled",
+            },
+          }
           : e,
       ),
     }));
@@ -1472,17 +1597,16 @@ export function Evaluations({
           years={years}
         />
         <span
-          className={`prism-pill ${
-            published
-              ? "green"
-              : isPastYear
-                ? ""
-                : selfAssessment?.submittedAt
-                  ? "blue"
-                  : selfAssessment
-                    ? "amber"
-                    : ""
-          }`}
+          className={`prism-pill ${published
+            ? "green"
+            : isPastYear
+              ? ""
+              : selfAssessment?.submittedAt
+                ? "blue"
+                : selfAssessment
+                  ? "amber"
+                  : ""
+            }`}
         >
           {yearLabel(selectedYear)} ·{" "}
           {published

@@ -3,12 +3,15 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Check, Cloud, Send, Pencil, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { saveReflection } from "@/modules/reflections/actions";
+import type { PhotoAttachment } from "@/lib/photos";
+import { QuadAttachmentsField } from "./quad-attachments";
 import { QuadChart, type QuadPrompt, type QuadAnswer } from "./quad-chart";
 export function QuadEditor({
   reflectionId,
   initialVersion,
   prompts,
   initialAnswers,
+  initialAttachments = [],
   initialStatus,
   editable,
 }: {
@@ -16,10 +19,12 @@ export function QuadEditor({
   initialVersion: number;
   prompts: QuadPrompt[];
   initialAnswers: QuadAnswer[];
+  initialAttachments?: PhotoAttachment[];
   initialStatus: string;
   editable: boolean;
 }) {
   const [answers, setAnswers] = useState(initialAnswers);
+  const [attachments, setAttachments] = useState<PhotoAttachment[]>(initialAttachments);
   const [status, setStatus] = useState(initialStatus);
   const [editing, setEditing] = useState(initialStatus === "DRAFT" && editable);
   const [saveState, setSaveState] = useState("Saved");
@@ -28,6 +33,8 @@ export function QuadEditor({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const latest = useRef(initialAnswers),
     saved = useRef(initialAnswers),
+    latestAttachments = useRef(initialAttachments),
+    savedAttachments = useRef(initialAttachments),
     version = useRef(initialVersion),
     queue = useRef<Promise<unknown>>(Promise.resolve()),
     mounted = useRef(true),
@@ -36,7 +43,9 @@ export function QuadEditor({
     latest.current.some(
       (a) =>
         saved.current.find((s) => s.promptId === a.promptId)?.body !== a.body,
-    );
+    ) ||
+    JSON.stringify(latestAttachments.current) !==
+      JSON.stringify(savedAttachments.current);
   useEffect(() => {
     mounted.current = true;
     const warn = (e: BeforeUnloadEvent) => {
@@ -54,12 +63,18 @@ export function QuadEditor({
         .catch(() => {})
         .then(async () => {
           const snapshot = latest.current.map((a) => ({ ...a }));
+          const attachmentsSnapshot = latestAttachments.current.map((a) => ({
+            ...a,
+          }));
           const changed = snapshot.filter(
             (a) =>
               saved.current.find((s) => s.promptId === a.promptId)?.body !==
               a.body,
           );
-          if (!changed.length && !submit) return true;
+          const attachmentsChanged =
+            JSON.stringify(attachmentsSnapshot) !==
+            JSON.stringify(savedAttachments.current);
+          if (!changed.length && !attachmentsChanged && !submit) return true;
           if (mounted.current) setSaveState("Saving…");
           try {
             const result = await saveReflection(
@@ -70,14 +85,28 @@ export function QuadEditor({
                   promptId,
                   body,
                 })),
+                ...(attachmentsChanged
+                  ? { attachments: attachmentsSnapshot }
+                  : {}),
               },
               submit,
             );
             if (!result.ok) throw new Error(result.error);
             version.current = result.data.version;
             saved.current = snapshot;
+            savedAttachments.current = attachmentsSnapshot;
             if (mounted.current) {
-              setSaveState(latest.current.some(a => snapshot.find(s => s.promptId === a.promptId)?.body !== a.body) ? "Unsaved changes" : "Saved");
+              setSaveState(
+                latest.current.some(
+                  (a) =>
+                    snapshot.find((s) => s.promptId === a.promptId)?.body !==
+                    a.body,
+                ) ||
+                  JSON.stringify(latestAttachments.current) !==
+                    JSON.stringify(attachmentsSnapshot)
+                  ? "Unsaved changes"
+                  : "Saved",
+              );
               setError("");
               if (submit) {
                 setStatus("SUBMITTED");
@@ -145,7 +174,7 @@ export function QuadEditor({
       800,
     );
     return () => clearTimeout(timer);
-  }, [answers, editing, persist]);
+  }, [answers, attachments, editing, persist]);
   const change = (promptId: string, body: string) => {
     const next = latest.current.some((a) => a.promptId === promptId)
       ? latest.current.map((a) =>
@@ -154,6 +183,11 @@ export function QuadEditor({
       : [...latest.current, { promptId, body }];
     latest.current = next;
     setAnswers(next);
+    setSaveState("Unsaved changes");
+  };
+  const changeAttachments = (next: PhotoAttachment[]) => {
+    latestAttachments.current = next;
+    setAttachments(next);
     setSaveState("Unsaved changes");
   };
   return (
@@ -188,6 +222,12 @@ export function QuadEditor({
         mode={editing ? "edit" : "readonly"}
         onChange={change}
         disabled={isSubmitting}
+      />
+      <QuadAttachmentsField
+        photos={attachments}
+        editable={editing}
+        disabled={isSubmitting}
+        onChange={changeAttachments}
       />
       {editing ? (
         <footer className="editor-footer">

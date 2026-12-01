@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { workspace } from "@/modules/development/service";
+import { workspace, researchDashboard } from "@/modules/development/service";
 import { ManagementOverview } from "@/components/demo/history";
+import { ResearchOverview } from "@/components/demo/research-overview";
+import { academicYear } from "@/lib/academic-year";
 import "@/components/demo/prism.css";
 import {
   ArrowRight,
@@ -37,7 +38,18 @@ export default async function Dashboard({
   }>;
 }) {
   const user = await requireUser();
-  if (user.role === "RESEARCHER") redirect("/historical-data");
+  if (user.role === "RESEARCHER") {
+    const analytics = await researchDashboard(user, { year: academicYear() });
+    return (
+      <div className="prism-connected">
+        <ResearchOverview
+          initial={analytics}
+          mode="api"
+          exportHref="/historical-data"
+        />
+      </div>
+    );
+  }
   if (user.role === "MANAGEMENT_ADMIN" || user.role === "ADMIN") {
     const data = await workspace(user);
     return (
@@ -181,6 +193,14 @@ export default async function Dashboard({
             }}
           />
         </>
+      ) : user.role !== "STUDENT" ? (
+        <section className="empty-state">
+          <h2>No active review period yet.</h2>
+          <p>
+            Once a review period opens, your assigned mentees and reflection
+            progress will appear here.
+          </p>
+        </section>
       ) : (
         <section className="dashboard-hero">
           <div className="hero-copy">
@@ -237,54 +257,56 @@ export default async function Dashboard({
         </section>
       )}
       <div className="dashboard-columns">
-        <section>
-          <div className="section-heading">
-            <div>
-              <h2>Your recent reflections</h2>
-              <p className="muted small">Every month is part of your story.</p>
-            </div>
-            <Link className="text-link" href="/reflections/history">
-              View history <ArrowRight size={15} />
-            </Link>
-          </div>
-          <div className="card recent-list">
-            {history.slice(0, 3).map((r) => (
-              <Link
-                href={`/reflections/${r.periodId}`}
-                key={r.id}
-                className="recent-row"
-              >
-                <div className="month-tile">
-                  <span>{dateLabel(r.period.month, "MMM")}</span>
-                  <strong>{r.period.month.getUTCFullYear()}</strong>
-                </div>
-                <div className="recent-name">
-                  <strong>{r.period.label}</strong>
-                  <small>
-                    {r.submittedAt
-                      ? `Submitted ${dateLabel(r.submittedAt)}`
-                      : "Saved draft"}
-                  </small>
-                </div>
-                <Badge
-                  status={
-                    r.reviewStatus === "NOT_REVIEWED"
-                      ? r.status
-                      : r.reviewStatus
-                  }
-                />
-                <ArrowUpRight size={16} />
-              </Link>
-            ))}
-            {!history.length && (
-              <div className="empty-state compact">
-                <PanelsTopLeft />
-                <h3>A fresh start.</h3>
-                <p>Your monthly reflections will appear here.</p>
+        {user.role === "STUDENT" && (
+          <section>
+            <div className="section-heading">
+              <div>
+                <h2>Your recent reflections</h2>
+                <p className="muted small">Every month is part of your story.</p>
               </div>
-            )}
-          </div>
-        </section>
+              <Link className="text-link" href="/reflections/history">
+                View history <ArrowRight size={15} />
+              </Link>
+            </div>
+            <div className="card recent-list">
+              {history.slice(0, 3).map((r) => (
+                <Link
+                  href={`/reflections/${r.periodId}`}
+                  key={r.id}
+                  className="recent-row"
+                >
+                  <div className="month-tile">
+                    <span>{dateLabel(r.period.month, "MMM")}</span>
+                    <strong>{r.period.month.getUTCFullYear()}</strong>
+                  </div>
+                  <div className="recent-name">
+                    <strong>{r.period.label}</strong>
+                    <small>
+                      {r.submittedAt
+                        ? `Submitted ${dateLabel(r.submittedAt)}`
+                        : "Saved draft"}
+                    </small>
+                  </div>
+                  <Badge
+                    status={
+                      r.reviewStatus === "NOT_REVIEWED"
+                        ? r.status
+                        : r.reviewStatus
+                    }
+                  />
+                  <ArrowUpRight size={16} />
+                </Link>
+              ))}
+              {!history.length && (
+                <div className="empty-state compact">
+                  <PanelsTopLeft />
+                  <h3>A fresh start.</h3>
+                  <p>Your monthly reflections will appear here.</p>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
         <section>
           <div className="section-heading">
             <div>

@@ -87,6 +87,12 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await client.query(
+    readFileSync(
+      "prisma/migrations/20261201000000_quad_attachments/migration.sql",
+      "utf8",
+    ),
+  );
   await client.end();
   admin = await db.user.create({
     data: { name: "Admin", email: "admin@osu.edu", role: "ADMIN" },

@@ -5,6 +5,7 @@ import {
   parseSchoolYear,
   schoolYearKey,
 } from "@/lib/academic-year";
+import { photoSchema } from "@/lib/photos";
 
 export const STORAGE_KEY = "cdme-prism-demo-v1";
 export const cdmeTeams = [
@@ -99,14 +100,7 @@ export const reviewSchema = z.object({
   status: z.enum(["Approved", "Follow-up"]),
   comment: text.default(""),
 });
-export const photoSchema = z.object({
-  id: z.string(),
-  name: z.string().max(200),
-  data: z
-    .string()
-    .max(700000)
-    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/),
-});
+export { photoSchema };
 export const noteSchema = z.object({
   id: z.string(),
   at: z.iso.datetime(),
@@ -152,6 +146,7 @@ const quadSchema = z.object({
   adminNotes: z
     .array(z.object({ author: text, at: z.iso.datetime(), text }))
     .optional(),
+  photos: z.array(photoSchema).max(5).optional(),
 });
 export const goalSchema = z.object({
   id: z.string(),
@@ -378,12 +373,12 @@ function buildPastQuads(
       comments:
         i === 1
           ? [
-              {
-                reviewer: `${mentor} (Manager)`,
-                at: `${m}-26T14:00:00.000Z`,
-                text: "Great precision on the baseline measurements. Let's review your tolerance budget next week.",
-              },
-            ]
+            {
+              reviewer: `${mentor} (Manager)`,
+              at: `${m}-26T14:00:00.000Z`,
+              text: "Great precision on the baseline measurements. Let's review your tolerance budget next week.",
+            },
+          ]
           : undefined,
     };
   }

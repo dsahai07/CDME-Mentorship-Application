@@ -1,8 +1,11 @@
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getCurrent } from "@/modules/periods";
 import { ReflectionPage } from "@/components/reflections/reflection-page";
 export default async function CurrentReflection() {
   const user = await requireUser();
+  if (!["STUDENT", "MANAGER", "ADMIN"].includes(user.role))
+    redirect("/dashboard");
   const period = await getCurrent(user);
   return period ? (
     <ReflectionPage periodId={period.id} />

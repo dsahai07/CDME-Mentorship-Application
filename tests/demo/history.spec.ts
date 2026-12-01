@@ -174,6 +174,17 @@ test("management filters share a cohort and researcher CSV matches its anonymous
   await expect(
     page.getByRole("button", { name: "Export demo data" }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /Cohort progression/i }),
+  ).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("Alex Rivera");
+  await expect(page.locator("main")).not.toContainText("Jordan Ellis");
+  await page.getByLabel("CDME team").selectOption("MELD");
+  await expect(
+    page.getByRole("heading", { name: "Group too small to report" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await page.getByRole("button", { name: /Anonymized CSV export/i }).click();
   for (const feature of ["quads", "goals", "evaluations"] as const) {
     await page.getByLabel("Feature", { exact: true }).selectOption(feature);
     await expect(page.locator("main")).not.toContainText("Alex Rivera");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { academicYear } from "@/lib/academic-year";
 import {
   draftSchema,
   evaluationSchema,
@@ -29,4 +30,13 @@ export const researchQuery = z.object({
     .int()
     .refine((y) => y === 0 || (y >= 2000 && y <= 2100)),
   feature: z.enum(["quads", "goals", "evaluations"]),
+});
+export const researchDashboardQuery = z.object({
+  year: z.coerce
+    .number()
+    .int()
+    .min(2000)
+    .max(2100)
+    .default(() => academicYear()),
+  team: z.string().max(120).optional().default(""),
 });

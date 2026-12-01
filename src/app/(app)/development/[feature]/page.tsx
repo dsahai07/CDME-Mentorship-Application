@@ -49,7 +49,13 @@ export default async function DevelopmentPage({
           feature={feature as "goals" | "evaluations"}
         />
       ) : (
-        <p>No students in your scope.</p>
+        <div className="empty-state">
+          <h2>No students assigned yet.</h2>
+          <p>
+            You currently have no assigned students or teams. An administrator
+            can connect you with your mentees.
+          </p>
+        </div>
       )}
     </>
   );

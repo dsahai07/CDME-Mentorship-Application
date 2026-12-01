@@ -3,12 +3,18 @@ import type { Actor } from "@/lib/policy";
 import { AppError, Conflict, Forbidden, NotFound } from "@/lib/errors";
 import { blankQuad, type Student, type Goal } from "@/components/demo/data";
 import { parseSchoolYear, schoolYearKey, yearLabel } from "@/lib/academic-year";
-import { researchRows, researchCsv } from "@/lib/prism-reporting";
+import { validatePhotoDataUrl } from "@/lib/photos";
+import {
+  buildResearchAnalytics,
+  researchRows,
+  researchCsv,
+} from "@/lib/prism-reporting";
 import { activeWhere } from "@/modules/reflections/repo";
 import { developmentRepo, developmentTransaction } from "./repo";
 import {
   developmentSchema,
   emptyDevelopment,
+  researchDashboardQuery,
   researchQuery,
   type Development,
 } from "./schema";
@@ -38,10 +44,10 @@ function toStudent(
     const answers = Array.isArray(r.originalSubmission)
       ? (r.originalSubmission as { key: string; label: string; body: string }[])
       : r.answers.map((a) => ({
-          key: a.prompt.key,
-          label: a.promptLabelSnapshot,
-          body: a.body,
-        }));
+        key: a.prompt.key,
+        label: a.promptLabelSnapshot,
+        body: a.body,
+      }));
     const find = (key: string) =>
       answers.find((a) => a.key === key)?.body ?? "";
     const reviews: NonNullable<Student["quads"][string]["reviews"]> =
@@ -84,6 +90,14 @@ function toStudent(
         at: c.createdAt.toISOString(),
         text: c.body,
       })),
+      photos:
+        "attachments" in r && Array.isArray(r.attachments)
+          ? r.attachments.map((a) => ({
+              id: a.id,
+              name: a.name,
+              data: a.data,
+            }))
+          : undefined,
     };
   }
   return {
@@ -96,6 +110,27 @@ function toStudent(
     ...data,
     evaluationDrafts: actorRole === "STUDENT" ? {} : data.evaluationDrafts,
   };
+}
+function expectedMonthsByStudent(
+  rows: Awaited<ReturnType<Repo["students"]>>,
+  periods: Awaited<ReturnType<Repo["periods"]>>,
+) {
+  return Object.fromEntries(
+    rows.map((row) => [
+      row.id,
+      periods
+        .filter(
+          (p) =>
+            p.month <= new Date() &&
+            p.dueAt.getTime() >=
+              Math.min(
+                row.createdAt.getTime(),
+                ...row.reflections.map((r) => r.period.month.getTime()),
+              ),
+        )
+        .map((p) => p.month.toISOString().slice(0, 7)),
+    ]),
+  );
 }
 export async function workspace(actorInput: Actor, studentId?: string) {
   const repo = developmentRepo();
@@ -111,22 +146,7 @@ export async function workspace(actorInput: Actor, studentId?: string) {
     versions: Object.fromEntries(
       rows.map((row) => [row.id, row.development?.version ?? 0]),
     ),
-    expected: Object.fromEntries(
-      rows.map((row) => [
-        row.id,
-        periods
-          .filter(
-            (p) =>
-              p.month <= new Date() &&
-              p.dueAt.getTime() >=
-                Math.min(
-                  row.createdAt.getTime(),
-                  ...row.reflections.map((r) => r.period.month.getTime()),
-                ),
-          )
-          .map((p) => p.month.toISOString().slice(0, 7)),
-      ]),
-    ),
+    expected: expectedMonthsByStudent(rows, periods),
   };
 }
 export async function historicalRecord(
@@ -153,7 +173,7 @@ export async function research(actorInput: Actor, input: unknown) {
   const actor = await actorFromDatabase(actorInput, repo);
   if (actor.role !== "RESEARCHER") throw new Forbidden();
   const query = researchQuery.parse(input);
-  const rows = await repo.students({}, false);
+  const rows = await repo.students({}, false, false);
   // Raw records never cross the service boundary for this role.
   const anonymous = researchRows(
     rows.map((row) => toStudent(row, actor.role)),
@@ -165,6 +185,19 @@ export async function research(actorInput: Actor, input: unknown) {
     rows: anonymous,
     csv: researchCsv(anonymous, query.feature),
   };
+}
+export async function researchDashboard(actorInput: Actor, input: unknown) {
+  const repo = developmentRepo();
+  const actor = await actorFromDatabase(actorInput, repo);
+  if (actor.role !== "RESEARCHER") throw new Forbidden();
+  const query = researchDashboardQuery.parse(input);
+  const [rows, periods] = await Promise.all([
+    repo.students({}, false, false),
+    repo.periods(),
+  ]);
+  const students = rows.map((row) => toStudent(row, actor.role));
+  const expected = expectedMonthsByStudent(rows, periods);
+  return buildResearchAnalytics(students, query.year, expected, query.team);
 }
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -184,17 +217,7 @@ function assertUnchanged(a: unknown, b: unknown) {
     );
 }
 function validatePhoto(data: string) {
-  const bytes = Buffer.from(data.split(",")[1], "base64");
-  const valid = data.startsWith("data:image/png;")
-    ? bytes
-        .subarray(0, 8)
-        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-    : data.startsWith("data:image/jpeg;")
-      ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-      : bytes.toString("ascii", 0, 4) === "RIFF" &&
-        bytes.toString("ascii", 8, 12) === "WEBP";
-  if (!valid || bytes.length > 500000)
-    throw new AppError("Use a valid PNG, JPEG, or WebP image up to 500 KB.");
+  validatePhotoDataUrl(data);
 }
 export async function saveDevelopment(
   actorInput: Actor,
@@ -360,7 +383,7 @@ export async function saveDevelopment(
       );
       if (
         new Set(next.evaluations.map((e) => e.id)).size !==
-          next.evaluations.length ||
+        next.evaluations.length ||
         added.length > 1
       )
         throw new Forbidden();

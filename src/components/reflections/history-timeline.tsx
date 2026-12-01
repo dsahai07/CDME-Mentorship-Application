@@ -6,6 +6,8 @@ import {
   type QuadAnswer,
   type QuadPrompt,
 } from "@/components/quad/quad-chart";
+import { QuadAttachmentsGallery } from "@/components/quad/quad-attachments";
+import type { PhotoAttachment } from "@/lib/photos";
 import { dateLabel } from "@/lib/dates";
 type HistoryComment = {
   id: string;
@@ -25,6 +27,7 @@ type HistoryItem = {
   reviewer?: { name: string } | null;
   period: { label: string; dueAt: Date };
   answers: (QuadAnswer & { prompt: QuadPrompt })[];
+  attachments?: PhotoAttachment[];
   comments?: HistoryComment[];
 };
 export function HistoryTimeline({
@@ -93,6 +96,11 @@ export function HistoryTimeline({
                   prompts={r.answers.map((a) => a.prompt)}
                   answers={r.answers}
                 />
+                {r.attachments && r.attachments.length > 0 && (
+                  <section className="quad-attachments-card" aria-label="Attached images">
+                    <QuadAttachmentsGallery photos={r.attachments} />
+                  </section>
+                )}
                 {(comments.length > 0 || r.reviewer) && (
                   <div className="history-feedback-summary">
                     <div className="history-feedback-head">

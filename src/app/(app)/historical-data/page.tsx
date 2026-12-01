@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { workspace, research } from "@/modules/development/service";
 import { HistoricalData, ResearchTable } from "@/components/demo/history";
@@ -17,7 +18,12 @@ export default async function HistoryPage({
     });
     return (
       <div className="prism-connected">
-        <h1>Historical Data · Research</h1>
+        <div className="prism-review-card-head">
+          <h1>Historical Data · Research</h1>
+          <Link className="button secondary small-button" href="/dashboard">
+            Analytics dashboard
+          </Link>
+        </div>
         <form className="prism-context">
           <label>
             Academic year

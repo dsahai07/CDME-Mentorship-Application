@@ -17,6 +17,16 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
             include: { prompt: true },
             orderBy: { prompt: { sortOrder: "asc" } },
           },
+          attachments: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              name: true,
+              mimeType: true,
+              data: true,
+              createdAt: true,
+            },
+          },
           student: {
             include: {
               mentors: { where: activeWhere(), select: { managerId: true } },
@@ -93,6 +103,22 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
         create: { reflectionId, promptId, body, promptLabelSnapshot: label },
         update: { body, promptLabelSnapshot: label },
       }),
+    replaceAttachments: async (
+      reflectionId: string,
+      attachments: { id?: string; name: string; mimeType: string; data: string }[],
+    ) => {
+      await tx.reflectionAttachment.deleteMany({ where: { reflectionId } });
+      if (!attachments.length) return;
+      await tx.reflectionAttachment.createMany({
+        data: attachments.map((a) => ({
+          ...(a.id ? { id: a.id } : {}),
+          reflectionId,
+          name: a.name,
+          mimeType: a.mimeType,
+          data: a.data,
+        })),
+      });
+    },
     notify: (data: Prisma.NotificationCreateManyInput[]) =>
       tx.notification.createMany({ data, skipDuplicates: true }),
     audit: (
@@ -131,6 +157,16 @@ export function reflectionRepo(tx: Prisma.TransactionClient = db) {
           answers: {
             include: { prompt: true },
             orderBy: { prompt: { sortOrder: "asc" } },
+          },
+          attachments: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              name: true,
+              mimeType: true,
+              data: true,
+              createdAt: true,
+            },
           },
           comments: {
             where: {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageSquare, CheckCircle2, Clock3, ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { AppError } from "@/lib/errors";
 import {
   canEditReflection,
   canReopen,
@@ -15,6 +16,7 @@ import * as reflections from "@/modules/reflections";
 import * as comments from "@/modules/comments";
 import { PageHeader } from "@/components/layout/page-header";
 import { PeriodSelect } from "@/components/periods/period-select";
+import { QuadAttachmentsGallery } from "@/components/quad/quad-attachments";
 import { QuadEditor } from "@/components/quad/quad-editor";
 import { QuadChart } from "@/components/quad/quad-chart";
 import { Badge } from "@/components/ui/badge";
@@ -36,16 +38,19 @@ export async function ReflectionPage({
   const actor = await requireUser();
   const period = await periods.get(actor, periodId);
   if (!period) notFound();
-  const [allPeriods, activePrompts, reflection] = await Promise.all([
+  const [allPeriods, activePrompts, reflection, student] = await Promise.all([
     periods.list(actor),
     prompts.list(actor),
     studentId
       ? reflections.getForReview(actor, studentId, periodId)
       : reflections.getOrCreateDraft(actor, periodId),
-  ]);
-  const student = studentId
-    ? await reflections.studentProfile(actor, studentId)
-    : actor;
+    studentId
+      ? reflections.studentProfile(actor, studentId)
+      : Promise.resolve(actor),
+  ]).catch((error) => {
+    if (error instanceof AppError) notFound();
+    throw error;
+  });
   const mentors = reflection?.student.mentors.map((a) => a.managerId) || [];
   const editable = reflection
     ? canEditReflection(actor, reflection, period)
@@ -187,6 +192,11 @@ export async function ReflectionPage({
                   />
                 )}
               />
+              {reflection.attachments.length > 0 && (
+                <section className="quad-attachments-card" aria-label="Attached images">
+                  <QuadAttachmentsGallery photos={reflection.attachments} />
+                </section>
+              )}
             </section>
             <aside
               className="manager-comment-dock"
@@ -276,6 +286,7 @@ export async function ReflectionPage({
               reflectionId={reflection.id}
               initialVersion={reflection.version}
               initialAnswers={reflection.answers}
+              initialAttachments={reflection.attachments}
               initialStatus={reflection.status}
               editable={editable}
               prompts={displayPrompts}

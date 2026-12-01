@@ -1,9 +1,7 @@
 import { db } from "@/lib/db";
 import { audit } from "@/modules/audit";
-const active = () => ({
-  startDate: { lte: new Date() },
-  OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
-});
+import { activeWhere } from "@/modules/reflections/repo";
+const active = activeWhere;
 export const listTeam = (
   managerId: string | null,
   periodId: string,

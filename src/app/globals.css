@@ -422,7 +422,7 @@ small {
   display: flex;
   justify-content: space-between;
   font-size: 10px;
-  color: #7b848e;
+  color: #56606a;
 }
 .page-header {
   display: flex;
@@ -811,7 +811,7 @@ small {
 .quad-number {
   margin-left: auto;
   font-size: 10px;
-  color: #667d96;
+  color: #475d75;
 }
 .tint-1 .quad-heading {
   background: var(--amber-tint);
@@ -2383,6 +2383,134 @@ tbody tr:hover {
   .stats-grid-4 {
     grid-template-columns: 1fr;
   }
+}
+.quad-attachments-card {
+  margin-top: 18px;
+  padding: 18px 20px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.quad-attachments-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.quad-attachments-header h3 {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.quad-upload-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quad-upload-label:hover {
+  border-color: var(--scarlet);
+  color: var(--scarlet);
+}
+.quad-upload-label input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.quad-upload-label:focus-within {
+  outline: 2px solid var(--scarlet);
+  outline-offset: 2px;
+}
+.quad-attachments-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 12px 0 8px;
+}
+.quad-photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.quad-photo-item {
+  width: 148px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  background: #fafbfc;
+}
+.quad-photo-thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.quad-photo-thumb img {
+  display: block;
+  width: 100%;
+  height: 100px;
+  object-fit: cover;
+}
+.quad-photo-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.quad-photo-caption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quad-photo-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: none;
+  color: #9c2020;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+.quad-lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  z-index: 120;
+  background: #101820ee;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+}
+.quad-lightbox img {
+  max-width: 90vw;
+  max-height: 80vh;
+  object-fit: contain;
 }
 @media (prefers-reduced-motion: reduce) {
   *,

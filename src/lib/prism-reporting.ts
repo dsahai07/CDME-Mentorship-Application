@@ -1,5 +1,7 @@
-import type { Student } from "@/components/demo/data";
-import { academicYear, inYear, yearLabel } from "./academic-year";
+import { coreCompetencies, type Student } from "@/components/demo/data";
+import { academicYear, inYear, yearLabel, yearOptions } from "./academic-year";
+
+export const MIN_REPORTABLE_COHORT = 3;
 
 const approval = (
   reviews: Student["goals"][number]["reviews"],
@@ -344,4 +346,354 @@ export function managerComparison(
       (a, b) =>
         b.pendingReview - a.pendingReview || b.studentCount - a.studentCount,
     );
+}
+
+export type IdealsCategorySummary = {
+  category: string;
+  count: number;
+  avgManagerScore: number | null;
+  avgStudentScore: number | null;
+  novice: number;
+  developing: number;
+  proficient: number;
+  master: number;
+};
+
+export type IdealsYearTrend = {
+  year: number;
+  label: string;
+  evaluationCount: number;
+  suppressed: boolean;
+  overallAvg: number | null;
+  categories: { category: string; avgScore: number | null }[];
+};
+
+export type ResearchMonthlyItem = {
+  month: string;
+  label: string;
+  expected: number;
+  submitted: number;
+  percent: number;
+  reviewed: number;
+  pendingReview: number;
+  followUp: number;
+  draft: number;
+  missing: number;
+  suppressed: boolean;
+};
+
+export type ResearchTeamItem = {
+  team: string;
+  reportable: boolean;
+  studentCount: number | null;
+  submitted: number | null;
+  expected: number | null;
+  percent: number | null;
+  reviewRate: number | null;
+  progress: number | null;
+  evaluations: number | null;
+};
+
+export type ResearchAnalyticsData = {
+  year: number;
+  yearLabel: string;
+  availableYears: number[];
+  selectedTeam: string;
+  availableTeams: string[];
+  minCohortSize: number;
+  suppressed: boolean;
+  suppressionReason: string | null;
+  studentCount: number | null;
+  summary: {
+    submitted: number;
+    expected: number;
+    percent: number;
+    reviewed: number;
+    pendingReview: number;
+    followUp: number;
+    drafts: number;
+    missing: number;
+    reviewRate: number;
+    goals: number;
+    completedGoals: number;
+    goalCompletionRate: number;
+    progress: number;
+    approvedGoals: number;
+    progressNotes: number;
+    evaluations: number;
+    evalCoverage: number;
+    evalSuppressed: boolean;
+    avgManagerRating: number | null;
+    avgStudentRating: number | null;
+  } | null;
+  monthly: ResearchMonthlyItem[];
+  teams: ResearchTeamItem[];
+  idealsCategories: IdealsCategorySummary[];
+  idealsYearlyTrend: IdealsYearTrend[];
+};
+
+function canReportCohort(
+  groupSize: number,
+  totalSize: number,
+  isFiltered: boolean,
+): boolean {
+  if (groupSize === 0) return true;
+  if (groupSize < MIN_REPORTABLE_COHORT) return false;
+  if (
+    isFiltered &&
+    totalSize - groupSize > 0 &&
+    totalSize - groupSize < MIN_REPORTABLE_COHORT
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function buildResearchAnalytics(
+  students: Student[],
+  year: number,
+  expected: Record<string, string[]>,
+  selectedTeam = "",
+): ResearchAnalyticsData {
+  const availableYears = yearOptions(
+    students.flatMap((s) => [
+      ...Object.keys(s.quads).map(academicYear),
+      ...s.goals.map((g) => g.academicYear),
+      ...s.evaluations.map((e) => e.academicYear ?? academicYear(e.period)),
+    ]),
+  );
+  const availableTeams = [
+    ...new Set(
+      students.flatMap((s) =>
+        s.division
+          .split(" · ")
+          .map((d) => d.trim())
+          .filter(Boolean),
+      ),
+    ),
+  ].sort();
+
+  const teamFilter = availableTeams.includes(selectedTeam) ? selectedTeam : "";
+  const group = teamFilter
+    ? students.filter((s) =>
+        s.division
+          .split(" · ")
+          .map((d) => d.trim())
+          .includes(teamFilter),
+      )
+    : students;
+
+  const isSmallOrComplementary =
+    group.length > 0 &&
+    !canReportCohort(group.length, students.length, Boolean(teamFilter));
+
+  const teamBenchmarksRaw = teamComparison(students, year, expected);
+  const teams: ResearchTeamItem[] = teamBenchmarksRaw.map((t) => {
+    const reportable = canReportCohort(t.studentCount, students.length, true);
+    if (!reportable) {
+      return {
+        team: t.team,
+        reportable: false,
+        studentCount: null,
+        submitted: null,
+        expected: null,
+        percent: null,
+        reviewRate: null,
+        progress: null,
+        evaluations: null,
+      };
+    }
+    return {
+      team: t.team,
+      reportable: true,
+      studentCount: t.studentCount,
+      submitted: t.submitted,
+      expected: t.expected,
+      percent: t.percent,
+      reviewRate: t.reviewRate,
+      progress: t.progress,
+      evaluations: t.evaluations,
+    };
+  });
+
+  if (isSmallOrComplementary) {
+    return {
+      year,
+      yearLabel: yearLabel(year),
+      availableYears,
+      selectedTeam: teamFilter,
+      availableTeams,
+      minCohortSize: MIN_REPORTABLE_COHORT,
+      suppressed: true,
+      suppressionReason: `Results are suppressed when a selection has fewer than ${MIN_REPORTABLE_COHORT} students (or isolates a smaller group) to prevent identifying individual records.`,
+      studentCount: null,
+      summary: null,
+      monthly: [],
+      teams,
+      idealsCategories: [],
+      idealsYearlyTrend: [],
+    };
+  }
+
+  const m = detailedMetrics(group, year, expected);
+  const evalSuppressed =
+    m.evalCoverage > 0 && m.evalCoverage < MIN_REPORTABLE_COHORT;
+
+  const monthly: ResearchMonthlyItem[] = monthlyBreakdown(
+    group,
+    year,
+    expected,
+  ).map((item) => {
+    if (item.expected > 0 && item.expected < MIN_REPORTABLE_COHORT) {
+      return {
+        month: item.month,
+        label: item.label,
+        expected: 0,
+        submitted: 0,
+        percent: 0,
+        reviewed: 0,
+        pendingReview: 0,
+        followUp: 0,
+        draft: 0,
+        missing: 0,
+        suppressed: true,
+      };
+    }
+    return { ...item, suppressed: false };
+  });
+
+  const completedYearEvals = group.flatMap((s) =>
+    s.evaluations.filter(
+      (e) => (e.academicYear ?? academicYear(e.period)) === year,
+    ),
+  );
+
+  const idealsCategories: IdealsCategorySummary[] = coreCompetencies.map(
+    (comp, idx) => {
+      if (evalSuppressed) {
+        return {
+          category: comp.name,
+          count: 0,
+          avgManagerScore: null,
+          avgStudentScore: null,
+          novice: 0,
+          developing: 0,
+          proficient: 0,
+          master: 0,
+        };
+      }
+      const managerScores: number[] = [];
+      const studentScores: number[] = [];
+      const counts = { novice: 0, developing: 0, proficient: 0, master: 0 };
+      for (const e of completedYearEvals) {
+        const mgr = e.ratings[idx];
+        if (typeof mgr === "number") {
+          managerScores.push(mgr);
+          if (mgr <= 1) counts.novice++;
+          else if (mgr === 2) counts.developing++;
+          else if (mgr === 3) counts.proficient++;
+          else counts.master++;
+        }
+        const stu = e.selfAssessment?.ratings[idx];
+        if (typeof stu === "number") studentScores.push(stu);
+      }
+      const count = managerScores.length;
+      const cellSuppressed = count > 0 && count < MIN_REPORTABLE_COHORT;
+      return {
+        category: comp.name,
+        count: cellSuppressed ? 0 : count,
+        avgManagerScore: cellSuppressed ? null : avgRating(managerScores),
+        avgStudentScore:
+          studentScores.length < MIN_REPORTABLE_COHORT
+            ? null
+            : avgRating(studentScores),
+        novice: cellSuppressed ? 0 : counts.novice,
+        developing: cellSuppressed ? 0 : counts.developing,
+        proficient: cellSuppressed ? 0 : counts.proficient,
+        master: cellSuppressed ? 0 : counts.master,
+      };
+    },
+  );
+
+  const idealsYearlyTrend: IdealsYearTrend[] = [...availableYears]
+    .sort((a, b) => a - b)
+    .map((yr) => {
+      const yrEvals = group.flatMap((s) =>
+        s.evaluations.filter(
+          (e) => (e.academicYear ?? academicYear(e.period)) === yr,
+        ),
+      );
+      const yrStudents = group.filter((s) =>
+        s.evaluations.some(
+          (e) => (e.academicYear ?? academicYear(e.period)) === yr,
+        ),
+      ).length;
+      if (yrStudents > 0 && yrStudents < MIN_REPORTABLE_COHORT) {
+        return {
+          year: yr,
+          label: yearLabel(yr),
+          evaluationCount: 0,
+          suppressed: true,
+          overallAvg: null,
+          categories: [],
+        };
+      }
+      const allScores = yrEvals.flatMap((e) => e.ratings);
+      return {
+        year: yr,
+        label: yearLabel(yr),
+        evaluationCount: yrEvals.length,
+        suppressed: false,
+        overallAvg: avgRating(allScores),
+        categories: coreCompetencies.map((comp, idx) => {
+          const scores = yrEvals
+            .map((e) => e.ratings[idx])
+            .filter((n): n is number => typeof n === "number");
+          return {
+            category: comp.name,
+            avgScore:
+              scores.length >= MIN_REPORTABLE_COHORT ? avgRating(scores) : null,
+          };
+        }),
+      };
+    })
+    .filter((t) => t.evaluationCount > 0 || t.suppressed);
+
+  return {
+    year,
+    yearLabel: yearLabel(year),
+    availableYears,
+    selectedTeam: teamFilter,
+    availableTeams,
+    minCohortSize: MIN_REPORTABLE_COHORT,
+    suppressed: false,
+    suppressionReason: null,
+    studentCount: group.length,
+    summary: {
+      submitted: m.submitted,
+      expected: m.expected,
+      percent: m.percent,
+      reviewed: m.reviewed,
+      pendingReview: m.pendingReview,
+      followUp: m.followUp,
+      drafts: m.drafts,
+      missing: m.missing,
+      reviewRate: m.reviewRate,
+      goals: m.goals,
+      completedGoals: m.completedGoals,
+      goalCompletionRate: m.goalCompletionRate,
+      progress: m.progress,
+      approvedGoals: m.approvedGoals,
+      progressNotes: m.progressNotes,
+      evaluations: m.evaluations,
+      evalCoverage: evalSuppressed ? 0 : m.evalCoverage,
+      evalSuppressed,
+      avgManagerRating: evalSuppressed ? null : m.avgManagerRating,
+      avgStudentRating: evalSuppressed ? null : m.avgStudentRating,
+    },
+    monthly,
+    teams,
+    idealsCategories,
+    idealsYearlyTrend,
+  };
 }

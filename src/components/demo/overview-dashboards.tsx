@@ -9,7 +9,6 @@ import {
   Users,
 } from "lucide-react";
 import {
-  cdmeTeams,
   getYearEvaluationState,
   monthLabel,
   normalizeRatings,
@@ -453,8 +452,21 @@ export function ManagerOverviewDashboard({
     );
   }).length;
 
-  const teamConsistency = cdmeTeams.map((team) => {
-    const members = students.filter((s) => s.division === team);
+  const managerTeams = [
+    ...new Set(
+      students
+        .flatMap((s) => s.division.split(" · ").map((d) => d.trim()))
+        .filter(Boolean),
+    ),
+  ].sort();
+
+  const teamConsistency = managerTeams.map((team) => {
+    const members = students.filter((s) =>
+      s.division
+        .split(" · ")
+        .map((d) => d.trim())
+        .includes(team),
+    );
     const submitted = members.filter(
       (s) => s.quads[period] && s.quads[period].status !== "Draft",
     ).length;
@@ -467,7 +479,12 @@ export function ManagerOverviewDashboard({
   });
 
   const filteredRoster = students.filter((s) => {
-    const okTeam = !teamFilter || s.division === teamFilter;
+    const okTeam =
+      !teamFilter ||
+      s.division
+        .split(" · ")
+        .map((d) => d.trim())
+        .includes(teamFilter);
     const q = query.trim().toLowerCase();
     const okQuery =
       !q ||
@@ -554,24 +571,30 @@ export function ManagerOverviewDashboard({
           </div>
           <span className="prism-pill">{monthLabel(period)}</span>
         </div>
-        <div className="prism-consistency-grid">
-          {teamConsistency.map((t) => (
-            <div className="prism-team-bar-card" key={t.team}>
-              <div className="prism-team-bar-head">
-                <strong>{t.team}</strong>
-                <span>
-                  {t.submitted}/{t.count} ({t.percent}%)
-                </span>
+        {teamConsistency.length > 0 ? (
+          <div className="prism-consistency-grid">
+            {teamConsistency.map((t) => (
+              <div className="prism-team-bar-card" key={t.team}>
+                <div className="prism-team-bar-head">
+                  <strong>{t.team}</strong>
+                  <span>
+                    {t.submitted}/{t.count} ({t.percent}%)
+                  </span>
+                </div>
+                <div className="prism-track">
+                  <div
+                    className="prism-fill red"
+                    style={{ width: `${t.percent}%` }}
+                  />
+                </div>
               </div>
-              <div className="prism-track">
-                <div
-                  className="prism-fill red"
-                  style={{ width: `${t.percent}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <p className="prism-muted-note">
+            No students are currently assigned to your team scope.
+          </p>
+        )}
       </section>
 
       {/* Clean Actionable Roster Table */}
@@ -602,7 +625,7 @@ export function ManagerOverviewDashboard({
                 onChange={(e) => setTeamFilter(e.target.value)}
               >
                 <option value="">All CDME Teams</option>
-                {cdmeTeams.map((team) => (
+                {managerTeams.map((team) => (
                   <option key={team} value={team}>
                     {team}
                   </option>
@@ -612,7 +635,20 @@ export function ManagerOverviewDashboard({
           </div>
         </div>
 
-        <div className="prism-table-scroll">
+        {students.length === 0 ? (
+          <div className="empty-state">
+            <h2>No students assigned yet.</h2>
+            <p className="prism-muted-note">
+              You currently have no assigned students or teams. Contact a program
+              administrator to assign mentees to your account.
+            </p>
+          </div>
+        ) : filteredRoster.length === 0 ? (
+          <p className="prism-muted-note">
+            No assigned students match the current filter.
+          </p>
+        ) : (
+          <div className="prism-table-scroll">
           <table className="prism-roster-table">
             <thead>
               <tr>
@@ -702,6 +738,7 @@ export function ManagerOverviewDashboard({
             </tbody>
           </table>
         </div>
+        )}
       </section>
     </>
   );

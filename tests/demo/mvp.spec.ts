@@ -18,6 +18,20 @@ test("meeting demo completes all three workflows and persists across reload", as
   await page
     .getByLabel("Accomplishments", { exact: true })
     .fill("Validated five fixtures with dimensional deviation below 0.2 mm.");
+  // Optional Quad Chart image attachments: upload multiple, preview, remove one, keep one
+  const pngBuffer = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+    "base64",
+  );
+  await page.getByLabel("Attach images").setInputFiles([
+    { name: "fixture-a.png", mimeType: "image/png", buffer: pngBuffer },
+    { name: "fixture-b.png", mimeType: "image/png", buffer: pngBuffer },
+  ]);
+  await expect(page.getByAltText("fixture-a.png")).toBeVisible();
+  await expect(page.getByAltText("fixture-b.png")).toBeVisible();
+  await page.getByRole("button", { name: "Remove fixture-a.png" }).click();
+  await expect(page.getByAltText("fixture-a.png")).toHaveCount(0);
+  await expect(page.getByAltText("fixture-b.png")).toBeVisible();
   await page.getByRole("button", { name: "Submit quad chart" }).click();
   await expect(page.getByRole("status")).toContainText("Quad chart submitted");
   await page.reload();
@@ -25,10 +39,21 @@ test("meeting demo completes all three workflows and persists across reload", as
   await expect(page.getByLabel("Accomplishments", { exact: true })).toHaveValue(
     /Validated five fixtures/,
   );
+  await expect(page.getByAltText("fixture-b.png")).toBeVisible();
   await expect(
     page.getByLabel("Accomplishments", { exact: true }),
   ).toHaveAttribute("readonly", "");
   await page.getByLabel("View as").selectOption("staff");
+  await expect(page.getByAltText("fixture-b.png")).toBeVisible();
+  // Manager account scoping: Marcus Webb sees only his students (Devon & Elena), not Alex
+  await page.getByLabel("Manager account").selectOption("Marcus Webb");
+  await expect(page.getByLabel("Student profile")).not.toContainText("Alex Rivera");
+  await page.getByLabel("Manager account").selectOption("Taylor Chen");
+  await expect(
+    page.getByRole("heading", { name: "No students assigned yet." }),
+  ).toBeVisible();
+  await page.getByLabel("Manager account").selectOption("Jordan Ellis");
+  await page.getByLabel("Student profile").selectOption("alex");
   await page
     .getByLabel("Feedback for Alex")
     .fill("Good evidence. Bring the measurement summary to our check-in.");

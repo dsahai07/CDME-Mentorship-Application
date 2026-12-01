@@ -1628,6 +1628,17 @@
   color: #2f3840;
 }
 
+.prism-bar-count {
+  font-size: 10px;
+  color: #56626c;
+  font-weight: 600;
+}
+
+.prism-team-bar-card.is-suppressed {
+  opacity: 0.78;
+  cursor: default;
+}
+
 .prism-bar-stack {
   width: 28px;
   display: flex;

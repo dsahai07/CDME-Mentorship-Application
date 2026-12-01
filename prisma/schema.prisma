@@ -163,12 +163,25 @@ model Reflection {
   period               ReviewPeriod       @relation(fields: [periodId], references: [id], onDelete: Restrict)
   reviewer             User?              @relation("Reviews", fields: [reviewedById], references: [id], onDelete: Restrict)
   answers              ReflectionAnswer[]
+  attachments          ReflectionAttachment[]
   comments             Comment[]
   notifications        Notification[]
 
   @@unique([studentId, periodId])
   @@index([periodId, status])
   @@index([reviewStatus])
+}
+
+model ReflectionAttachment {
+  id           String     @id @default(cuid())
+  reflectionId String
+  name         String
+  mimeType     String
+  data         String
+  createdAt    DateTime   @default(now())
+  reflection   Reflection @relation(fields: [reflectionId], references: [id], onDelete: Cascade)
+
+  @@index([reflectionId, createdAt])
 }
 
 model ReflectionAnswer {

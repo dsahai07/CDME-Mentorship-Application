@@ -3,7 +3,11 @@ import type { Prisma } from "@prisma/client";
 import { activeWhere } from "@/modules/reflections/repo";
 export const developmentRepo = (tx: Prisma.TransactionClient = db) => ({
   actor: (id: string) => tx.user.findUnique({ where: { id } }),
-  students: (where: Prisma.UserWhereInput, privateComments: boolean) =>
+  students: (
+    where: Prisma.UserWhereInput,
+    privateComments: boolean,
+    includeAttachments = true,
+  ) =>
     tx.user.findMany({
       where: { AND: [{ role: "STUDENT" }, where] },
       orderBy: { name: "asc" },
@@ -18,6 +22,14 @@ export const developmentRepo = (tx: Prisma.TransactionClient = db) => ({
               include: { prompt: true },
               orderBy: { prompt: { sortOrder: "asc" } },
             },
+            ...(includeAttachments
+              ? {
+                  attachments: {
+                    orderBy: { createdAt: "asc" as const },
+                    select: { id: true, name: true, data: true },
+                  },
+                }
+              : {}),
             reviewer: true,
             reviewEvents: { orderBy: { createdAt: "asc" } },
             comments: {
